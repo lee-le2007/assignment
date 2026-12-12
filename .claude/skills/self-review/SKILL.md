@@ -17,6 +17,11 @@ A red test is a finding, never a reason to skip or edit the test. When the diff 
 does, a spec in `e2e/` must cover it; if one is warranted but not written, declare it under Test debt.
 A test that only runs in the browser was not seen red until the app code was broken and rebuilt.
 
+Then record the run on the ticket's `Test cases` subtask (`ticket-tracking.md`): one new comment with the date,
+the build (short SHA), totals, and a row per test case — `ID | Result | Proven by | Note`. A case that no command
+or manual check covered in this run is `Not run`, not carried over as `Pass`. Show the draft; post on the human's
+go-ahead. Never edit an earlier run's comment.
+
 ## Step 3 — Walk the finding classes
 Classes from this repo's own review history and lessons first, then the generic ones. Every finding seen ≥2 times
 becomes a class; drop a class that never fires.
@@ -47,6 +52,7 @@ Read every open reviewer finding first. Fix the valid ones; reject invalid ones 
 ### Shared types touched
 ### Tests run
 - command — result (lint, unit, e2e)
+- test-case totals from the run comment (Pass / Fail / Partial / Open / Not run)
 ### Known adjacent — not in scope
 - file:line — what — why out of scope — tracked where
 ### Test debt
