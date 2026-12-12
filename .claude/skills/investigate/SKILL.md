@@ -16,15 +16,18 @@ Read-only: this skill never writes data or code.
 - Otherwise copy `work/_template/rca.md`.
 
 ## Step 1 — Ticket context
-Fetch the ticket (issue-tracker MCP): summary, description, acceptance criteria / expected result, comments, linked and cloned issues.
+This repo has no issue-tracker MCP. The ticket is `work/<KEY>/brief.md` (as received) plus whatever the human
+pastes in chat: summary, description, acceptance criteria / expected result. No brief → ask for it.
 For a bug, the expected result *is* the requirement.
 
-## Step 2 — Live state (environment the ticket names; default dev)
-Query the records/config the ticket implicates through the data MCP. Narrowest query that answers the question.
-Every evidence row records: `Claim | Store | Path/query | Observed value | Env`.
+## Step 2 — Live state (local only)
+There is no data store or deployed environment (`data-and-env-safety.md`). Live state = running the pipeline
+locally on the files the ticket implicates (`fixtures/`, `public/samples/`, or a synthetic repro file), e.g.
+through a Vitest case or `npm run dev`. Every evidence row records: `Claim | Store | Path/query | Observed value | Env`,
+with Store = the fixture or source file and Env = `local`.
 
 ## Step 3 — Code paths
-Use the code-search MCP (or ripgrep) to find the entry point, the function that produces the symptom, its callers,
+Use ripgrep to find the entry point, the function that produces the symptom, its callers,
 and every writer of any field involved. Read the real source.
 
 ## Step 4 — Stop rule

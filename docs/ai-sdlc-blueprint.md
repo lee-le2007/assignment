@@ -6,6 +6,12 @@ công ty hay hạ tầng cụ thể nào — mọi tên riêng đều là placeh
 
 Copy cả thư mục này vào gốc repo/workspace của bạn, đọc mục **Bắt đầu nhanh**, rồi chỉnh dần.
 
+> **Repo này chỉ dùng một phần của bộ khung.** Có: 5 skill `investigate · plan · apply · self-review · deploy` (+ `knowledge-gate`),
+> 4 agent `checker · qa-reviewer · tech-lead · nextjs-coder`, 2 hook, `knowledge/`, `work/`.
+> Không có: skill `/open-pr`, `/report`, `/status`; `.mcp.json.example` và mọi MCP server; `sessions/` (app không có
+> kho dữ liệu nên không có lần ghi dữ liệu nào cần log). `/apply` chỉ chạy `local`. Các mục bên dưới nhắc tới những thứ
+> này là mô tả bộ khung gốc, không phải repo hiện tại — nguồn đúng cho repo là `CLAUDE.md` và `.claude/`.
+
 ---
 
 ## 1. Kiến trúc — 7 lớp

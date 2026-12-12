@@ -12,7 +12,6 @@ The org's memory of past mistakes is an **input** to the change, not a review af
 2. **Dev rules:** read `knowledge/dev-rules.md`; collect rules whose scope (repo/language/path) matches. They are binding.
    A rule that blocks the requested approach is surfaced to the human, never silently overridden.
 3. **Lessons:** read `knowledge/lessons.md`. For **each distinct change** in the diff, pick entries whose tags/intent match.
-   (With a lessons MCP server: one `search` per change shape, then fetch the matching ids.)
 4. **Bind:** for each applicable rule/lesson, name the line you're about to write that honours it.
 5. **After the diff:** re-check it against the same list.
 

@@ -1,24 +1,76 @@
 # Brief (as received)
 
+## Logistics
+- Share a link to the Git repository (GitHub, GitLab, or similar) by Monday 14 December.
+- In the interview: demo the app and walk through the technical decisions.
+- Two sample spreadsheets were provided (`fixtures/sample_assets_1.xlsx`, `fixtures/sample_assets_2.csv`).
+
+## The backstory
+
+Somewhere out there, an IT manager is opening a spreadsheet called "assets_FINAL_v3_USE_THIS_ONE.xlsx". It lists
+every laptop, desktop and server in the company. The headers start on row 4, "RAM" is spelled three different ways,
+someone typed "Dell Lat 5420 i7 16GB" into a single cell, and there's a second tab called "Sheet1 (2)" that nobody
+dares delete.
+
+At our company, we see spreadsheets like this every day, and no two look the same. Your mission is to build an app
+that makes sense of them anyway.
+
+## The challenge
+
 Build a web application using TypeScript and Next.js and/or React that lets a user:
 
-1. Upload a spreadsheet (.xlsx and .csv at minimum) listing computer assets: laptops, desktops, servers, and whatever else turns up.
+1. Upload a spreadsheet (.xlsx and .csv at minimum) listing computer assets: laptops, desktops, servers, and
+   whatever else turns up.
 2. Automatically extract the key information for each asset, whatever the layout of the file.
 3. Review the results in a clean, structured view.
 
-There is no predefined format. Column names, column order, header position, number of sheets and how data is
-written will all vary from file to file.
+The catch: there is no predefined format. Column names, column order, header position, number of sheets and how
+data is written will all vary from file to file. Your app needs to cope.
 
-Extract, whenever available: asset type, manufacturer, model, serial number, CPU, RAM, storage, screen size.
-Anything else useful is a bonus.
+## What to extract
 
-Ideas (none required): smart column detection, confidence scores, a "fix the mapping" screen, parsing combined
-fields, normalising messy values, spotting non-computer rows, duplicate detection / data-quality warnings /
-fleet summary, export to clean CSV/JSON. "One idea done thoughtfully beats ten done halfway."
+For each asset, extract the following whenever the information is available in the file:
 
-Time: about 2–3 hours. AI tools allowed; explain in the README where and how they were used.
+- Asset type (laptop, desktop, server…)
+- Manufacturer
+- Model
+- Serial number
+- CPU
+- RAM
+- Storage
+- Screen size
 
-Judged on: handling unseen formats · code quality, structure and TypeScript usage · UX, especially when things
-go wrong · clarity of reasoning in the README and presentation.
+Anything else useful you can pull out is a bonus.
 
-Deliverable: Git repository link by Monday 14 December; demo + walkthrough of technical decisions in the interview.
+Two sample files are attached to get you started. Be warned: during your presentation we'll test your app with
+files you haven't seen.
+
+## Where you can get creative
+
+This is your stage. A few ideas, none of them required:
+
+- Smart column detection (fuzzy matching, heuristics, an LLM, or a mix)
+- Confidence scores, so users know which values to double-check
+- A "fix the mapping" screen for when the app guesses wrong
+- Parsing combined fields like "HP EliteBook 840 G8 / i5 / 16GB / 256GB SSD / 14in"
+- Normalising messy values ("16 gig", "16GB", "16384 MB" → 16 GB)
+- Spotting rows that aren't computers at all (monitors, keyboards…)
+- Duplicate detection, data quality warnings, or a fleet summary dashboard
+- Export to clean CSV/JSON
+
+Surprise us. One idea done thoughtfully beats ten done halfway.
+
+## Good to know
+
+- Time: We suggest around 2–3 hours in total. We care more about how you think than how many hours you put in.
+- AI tools: You're welcome to use AI coding assistants, or an LLM inside the app itself. Just explain in your
+  README where and how you used them, and be ready to talk through any code in your repo.
+
+## What we'll look at
+
+- How well your app handles formats it has never seen
+- Code quality, structure and TypeScript usage
+- User experience, especially when things go wrong
+- How clearly you explain your reasoning, in the README and in the presentation
+
+Have fun with it. We're looking forward to seeing what you build!
