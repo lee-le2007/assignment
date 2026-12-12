@@ -12,7 +12,8 @@
 
 ## How work flows here
 
-Every ticket lives in `work/<KEY>/`. Skills hand artifacts to each other:
+Tickets come from Jira (project `ASSET`, read-only from `/investigate`); each one's working files live in
+`work/<KEY>/`. Skills hand artifacts to each other:
 
 | Step | Skill | Produces |
 |---|---|---|
@@ -40,6 +41,7 @@ The local artifact is the source of truth. When a later step finds a gap, re-run
 | Build (static export to `out/`) | `npm run build` |
 | Lint | `npm run lint` |
 | Unit tests | `npm test` |
+| Browser tests (build + Playwright) | `npm run e2e` |
 | Dev server | `npm run dev` |
 | Serve the build | `python3 -m http.server 3000 -d out` |
 | Deploy | `scripts/deploy.sh <dev\|uat\|prod> [--preflight]` via `/deploy` (`docs/deploy.md`) |

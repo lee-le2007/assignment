@@ -8,7 +8,8 @@ Copy cả thư mục này vào gốc repo/workspace của bạn, đọc mục **
 
 > **Repo này chỉ dùng một phần của bộ khung.** Có: 5 skill `investigate · plan · apply · self-review · deploy` (+ `knowledge-gate`),
 > 4 agent `checker · qa-reviewer · tech-lead · nextjs-coder`, 2 hook, `knowledge/`, `work/`.
-> Không có: skill `/open-pr`, `/report`, `/status`; `.mcp.json.example` và mọi MCP server; `sessions/` (app không có
+> Ticket đọc từ Jira (project `ASSET`) qua connector Atlassian ở cấp tài khoản, chỉ đọc, trong `/investigate`.
+> Không có: skill `/open-pr`, `/report`, `/status`; `.mcp.json.example` và MCP server trong repo; `sessions/` (app không có
 > kho dữ liệu nên không có lần ghi dữ liệu nào cần log). `/apply` chỉ chạy `local`. Các mục bên dưới nhắc tới những thứ
 > này là mô tả bộ khung gốc, không phải repo hiện tại — nguồn đúng cho repo là `CLAUDE.md` và `.claude/`.
 

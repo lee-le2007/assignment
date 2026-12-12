@@ -10,7 +10,14 @@ Self-review runs before the commit, so review the working tree, not just commits
 `git diff <base>` (committed + uncommitted) and `git status --short` (untracked new files: read them whole).
 Classify each hunk: task change vs. incidental vs. pre-existing local override (exclude the last).
 
-## Step 2 — Walk the finding classes
+## Step 2 — Run the tests
+`npm run lint`, `npm test`, then `npm run e2e` (builds the static export and runs the Playwright suite in
+`e2e/`). If Chromium is missing, run `npx playwright install chromium` first. Record each command and its result.
+A red test is a finding, never a reason to skip or edit the test. When the diff changes what the UI shows or
+does, a spec in `e2e/` must cover it; if one is warranted but not written, declare it under Test debt.
+A test that only runs in the browser was not seen red until the app code was broken and rebuilt.
+
+## Step 3 — Walk the finding classes
 Classes from this repo's own review history and lessons first, then the generic ones. Every finding seen ≥2 times
 becomes a class; drop a class that never fires.
 
@@ -23,21 +30,23 @@ becomes a class; drop a class that never fires.
 | RC-5 | Test satisfied by a fallback (L5) | Would the test stay green if the rule under test were removed, because a fallback gives the same answer? |
 | RC-6 | Heuristic never run on real files (L6) | Was the pipeline output dumped over every fixture and sample before the assertions were written? |
 | RC-7 | File data leaves the browser (D1, D4) | Any new `fetch`, log or storage of file contents? Is the CSV formula-injection guard in `export.ts` intact? |
-| RC-8 | Test that never runs | Is the file inside the runner's roots/glob? Did it appear in output? |
+| RC-8 | Test that never runs | Is the file inside the runner's roots/glob (`*.test.ts` for Vitest, `e2e/*.e2e.ts` for Playwright)? Did it appear in output? |
 | RC-9 | Convention drift | Does it match sibling files (naming, module layout, test style)? |
 | RC-10 | Out-of-scope churn | Any line not needed by the ticket? Adjacents declared? |
 | RC-11 | Changed guard opens a dead state | Which states became reachable or stranded? |
 
 Each finding: `file:line — mechanism — consequence — fix`.
 
-## Step 3 — Review-feedback rounds
+## Step 4 — Review-feedback rounds
 Read every open reviewer finding first. Fix the valid ones; reject invalid ones with a specific reason
 (file:line, invariant). Never make a no-op edit to placate a finding.
 
-## Step 4 — Emit PR-body blocks
+## Step 5 — Emit PR-body blocks
 ```
 ### Async & data safety
 ### Shared types touched
+### Tests run
+- command — result (lint, unit, e2e)
 ### Known adjacent — not in scope
 - file:line — what — why out of scope — tracked where
 ### Test debt

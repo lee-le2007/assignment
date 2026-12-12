@@ -11,6 +11,7 @@ footers, section rows.
 npm ci
 npm run dev        # http://localhost:3000, then click a sample or drop your own files
 npm test           # 83 unit tests (extraction pipeline + upload ordering)
+npm run e2e        # 7 browser tests on the static build (first run: npx playwright install chromium)
 npm run build      # static site in out/
 python3 -m http.server 3000 -d out   # serve the build locally
 ```
@@ -99,8 +100,16 @@ An explicit column always beats a value parsed out of free text, and parsed valu
 Key fixes were mutation-checked: each was reverted to confirm a test fails. Four tests that couldn't fail were
 found this way and rewritten, and one duplicated fix was removed.
 
-Not automated: the browser flow (upload → review → fix mapping → export). It was checked by hand. It is a thin
-layer over the tested library, and a Playwright suite is the next step if this grows.
+`npm run e2e` builds the static site and runs 7 Playwright tests in Chromium against it:
+- all three samples load and the summary adds up (42 rows, 38 computers, 3 not computers, 1 unclear)
+- changing a column mapping re-extracts the table, and changing it back restores it
+- a file with no recognisable columns opens its mapping and can be fixed by hand
+- a PDF, a corrupt `.xlsx` and an empty CSV each get their own message, and earlier results stay
+- removing a file drops its assets; CSV export has a header and one row per asset
+- an uploaded file causes no request other than same-origin GETs (the app's own assets)
+
+Each was seen failing: breaking the remap, remove, result-merge or export code, or posting the file to a
+server, turns the matching test red.
 
 ## How AI was used
 
