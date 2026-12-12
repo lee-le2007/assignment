@@ -22,6 +22,8 @@ Tickets live in Jira, project `ASSET` on `lethanhhongnhut.atlassian.net`, reache
    through a connection to any other site, even when it is the only one connected.
 2. **Read the ticket.** `getJiraIssue <KEY>` with `view: "evidence"`: summary, description, acceptance criteria /
    expected result, status, links. Read comments (`listJiraIssueComments`) only when the description points to them.
+   Also read its `Test cases` subtask (`ticket-tracking.md`): the description lists the cases, and the latest
+   result comment says which ones fail today — a failing case is evidence, cite it by ID.
 3. **Compare with the local copy.** `work/<KEY>/brief.md` is the copy as received. Jira is the source of truth;
    if they differ, record the difference under Sources and use Jira. If the brief is missing, do not create it —
    this skill is read-only; note it under Open questions.

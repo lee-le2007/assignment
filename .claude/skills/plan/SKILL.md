@@ -29,7 +29,15 @@ Dispatch `qa-reviewer` (design mode) with the acceptance criteria. For each requ
 (build/unit/service/e2e/manual + reason if manual), expected result. Include happy path, edge cases, regression.
 Declare test debt.
 
-## Step 4 — Checker
+Give every case a stable ID (`TC-01`…) and group the cases by acceptance criterion.
+
+## Step 4 — Test cases in Jira
+The ticket's test cases live in its `Test cases: <topic>` subtask (`ticket-tracking.md`), not in the ticket
+description. Find the subtask; if there is none, draft one. Update its description with the cases from
+`validation.md` (ID, input, expected — no results). Show the draft, write on the human's go-ahead.
+If the ticket description still lists test cases, move them to the subtask and leave a link in their place.
+
+## Step 5 — Checker
 Dispatch `checker` with spec, validation and the Quality Bar inline.
 
 ## Quality Bar
@@ -38,6 +46,7 @@ Dispatch `checker` with spec, validation and the Quality Bar inline.
 - Q3 Rollback is executable as written.
 - Q4 Each heuristic change names the fixtures it was run against.
 - Q5 No step links to a local file — content is inline.
+- Q6 Every test case in `validation.md` is in the Jira `Test cases` subtask with the same ID and expectation.
 
 ## Next step
 Human review of spec → `/apply <KEY> local`

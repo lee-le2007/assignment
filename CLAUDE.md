@@ -9,6 +9,7 @@
 @.claude/rules/secrets-and-output.md
 @.claude/rules/git-safety.md
 @.claude/rules/agents-safety.md
+@.claude/rules/ticket-tracking.md
 
 ## How work flows here
 
@@ -18,9 +19,9 @@ Tickets come from Jira (project `ASSET`, read-only from `/investigate`); each on
 | Step | Skill | Produces |
 |---|---|---|
 | Investigate | `/investigate <KEY>` | `rca.md` |
-| Plan | `/plan <KEY>` | `spec.md`, `validation.md` |
+| Plan | `/plan <KEY>` | `spec.md`, `validation.md`; test cases in the Jira `Test cases` subtask |
 | Apply | `/apply <KEY> local` | code edits, `apply-result.md` |
-| Self-review | `/self-review` | review blocks (adjacents, test debt) for the commit |
+| Self-review | `/self-review` | review blocks for the commit; test-run results as a comment on the `Test cases` subtask |
 | Deploy | `/deploy <dev\|uat\|prod>` | pushed build live, promoted dev → uat → prod (human "go" per env) |
 
 The local artifact is the source of truth. When a later step finds a gap, re-run the earlier skill.
