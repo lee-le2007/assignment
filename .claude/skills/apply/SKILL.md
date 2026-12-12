@@ -6,8 +6,8 @@ description: Use to execute an approved spec locally — code edits routed to a 
 # Apply
 
 ## Prerequisites
-Approved `work/<KEY>/spec.md`. Target env is always `local`: this project has no data store or deployed
-environments (`data-and-env-safety.md`).
+Approved `work/<KEY>/spec.md`. Target env is always `local`: this project has no data store
+(`data-and-env-safety.md`). Publishing the static build is a separate step after the commit (`/deploy`).
 
 ## Step 1 — Pre-flight
 Dispatch `checker` (read-only): spec readable, target paths exist, git tree in a safe state (no detached HEAD / mid-rebase / conflicts). FAIL → stop.

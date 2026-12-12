@@ -20,6 +20,7 @@ Every ticket lives in `work/<KEY>/`. Skills hand artifacts to each other:
 | Plan | `/plan <KEY>` | `spec.md`, `validation.md` |
 | Apply | `/apply <KEY> local` | code edits, `apply-result.md` |
 | Self-review | `/self-review` | review blocks (adjacents, test debt) for the commit |
+| Deploy | `/deploy <dev\|uat\|prod>` | pushed build live, promoted dev → uat → prod (human "go" per env) |
 
 The local artifact is the source of truth. When a later step finds a gap, re-run the earlier skill.
 
@@ -36,10 +37,12 @@ The local artifact is the source of truth. When a later step finds a gap, re-run
 | What | Command |
 |---|---|
 | Install (clean) | `npm ci` |
-| Build | `npm run build` |
+| Build (static export to `out/`) | `npm run build` |
 | Lint | `npm run lint` |
 | Unit tests | `npm test` |
-| Start locally | `npm start` |
+| Dev server | `npm run dev` |
+| Serve the build | `python3 -m http.server 3000 -d out` |
+| Deploy | `scripts/deploy.sh <dev\|uat\|prod> [--preflight]` via `/deploy` (`docs/deploy.md`) |
 
 ## Commits and PRs
 

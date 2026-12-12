@@ -5,14 +5,18 @@ inventory: asset type, manufacturer, model, serial, CPU, RAM, storage and screen
 layout: header on row 4, synonyms like "Make" / "S/N" / "HDD/SSD", specs crammed into one cell, extra tabs,
 footers, section rows.
 
+**Live:** https://assets.nhutfessional.com
+
 ```bash
 npm ci
 npm run dev        # http://localhost:3000, then click a sample or drop your own files
 npm test           # 83 unit tests (extraction pipeline + upload ordering)
-npm run build && npm start
+npm run build      # static site in out/
+python3 -m http.server 3000 -d out   # serve the build locally
 ```
 
-Node 22+. Nothing leaves the browser: parsing runs client-side, with no backend and no API keys.
+Node 22+. Nothing leaves the browser: parsing runs client-side, with no backend and no API keys. The build is a
+static export served from S3 behind CloudFront ([docs/deploy.md](docs/deploy.md)).
 
 ## What you get
 

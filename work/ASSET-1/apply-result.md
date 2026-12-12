@@ -56,7 +56,7 @@
 ## Not done / open
 - `npm ci` on a clean tree was not run. Dependencies were installed with `npm install`, and the lockfile is present.
 - No e2e test for the browser flow (declared test debt).
-- Nothing is committed yet. The repo has only the scaffold commit, and committing or pushing needs approval.
+- Committed as `e822ae7 feat(ASSET-1): extract computer assets from any spreadsheet layout` and pushed to `origin/main`.
 
 ## Rollback
-Single new repo: revert the commit, or delete the branch before it is pushed.
+`git revert e822ae7` (already on the remote, so revert rather than reset).
