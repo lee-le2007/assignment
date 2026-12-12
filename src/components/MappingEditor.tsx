@@ -1,5 +1,6 @@
 "use client";
 
+import { columnLetter } from "@/lib/extract/column-letter";
 import { MAPPABLE_ROLES, roleLabel } from "@/lib/extract/field-dictionary";
 import type { ColumnMapping, ColumnRole } from "@/lib/extract/types";
 import { ConfidenceBadge } from "./ConfidenceBadge";
@@ -9,12 +10,6 @@ const ROLE_OPTIONS: ColumnRole[] = ["ignore", ...MAPPABLE_ROLES];
 interface MappingEditorProps {
   mapping: ColumnMapping[];
   onChange: (column: number, role: ColumnRole) => void;
-}
-
-function columnLetter(index: number): string {
-  let letters = "";
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
-  return letters;
 }
 
 export function MappingEditor({ mapping, onChange }: MappingEditorProps) {
@@ -62,7 +57,7 @@ export function MappingEditor({ mapping, onChange }: MappingEditorProps) {
                 </select>
               </td>
               <td className="py-1.5 pr-3">{entry.role !== "ignore" && <ConfidenceBadge value={entry.confidence} />}</td>
-              <td className="py-1.5 text-slate-500">{entry.reason}</td>
+              <td className={entry.unread ? "py-1.5 text-amber-900" : "py-1.5 text-slate-500"}>{entry.reason}</td>
             </tr>
           ))}
         </tbody>

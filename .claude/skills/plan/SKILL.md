@@ -25,11 +25,15 @@ List 2–3 candidate approaches with trade-offs (correctness, blast radius, roll
 - **Known adjacent — not in scope:** `file:line — what — why out of scope`
 
 ## Step 3 — validation.md
-Dispatch `qa-reviewer` (design mode) with the acceptance criteria. For each requirement: test case, **layer**
-(build/unit/service/e2e/manual + reason if manual), expected result. Include happy path, edge cases, regression.
-Declare test debt.
+First read the ticket's `Test cases` subtask: its description and its latest result comment (`ticket-tracking.md`).
+Dispatch `qa-reviewer` (design mode) with the acceptance criteria, the spec summary and those existing cases inline
+("none" when there is no subtask). For each requirement: test case, **layer** (build/unit/service/e2e/manual + reason
+if manual), expected result. Include happy path, edge cases, regression, and the adversarial input classes the agent
+checks. Declare test debt.
 
-Give every case a stable ID (`TC-01`…) and group the cases by acceptance criterion.
+Group the cases by acceptance criterion. Keep every existing ID; new cases take the next free number, and a case that
+no longer applies is marked `Removed`, never renumbered. Cases the agent marks `decision` go to Open questions for
+the human.
 
 ## Step 4 — Test cases in Jira
 The ticket's test cases live in its `Test cases: <topic>` subtask (`ticket-tracking.md`), not in the ticket

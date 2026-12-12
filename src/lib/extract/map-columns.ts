@@ -8,6 +8,7 @@ import {
   MAPPABLE_ROLES,
   type MappableRole,
 } from "./field-dictionary";
+import { columnLetter } from "./column-letter";
 import { headerTexts } from "./locate-table";
 import { isNullish } from "./normalise";
 
@@ -20,6 +21,10 @@ const UNKNOWN_HEADER_DISCOUNT = 0.8;
 const SAMPLE_ROWS = 50;
 
 const CONTENT_ONLY_ROLES: ReadonlySet<MappableRole> = new Set<MappableRole>([...CORE_FIELDS, "description"]);
+/** Fields whose values need a unit: "16" alone could be any of them. */
+const SIZE_ROLES: ReadonlySet<MappableRole> = new Set<MappableRole>(["ram", "storage", "screen"]);
+const BARE_NUMBER = /^\d+(?:[.,]\d+)?$/;
+const BARE_NUMBER_REASON = "numbers without a unit: choose RAM, storage or screen size";
 
 interface Candidate {
   column: number;
@@ -28,6 +33,8 @@ interface Candidate {
   reason: string;
   /** The header itself names this role (score ≥ 0.85), as opposed to content-only or a fuzzy match. */
   namedByHeader: boolean;
+  /** The header gave no evidence for this role (or there is no header): the guess rests on the values alone. */
+  contentOnly: boolean;
 }
 
 function percent(value: number): string {
@@ -49,12 +56,20 @@ function scoreColumn(header: string, values: string[], role: MappableRole, hasHe
       score,
       reason: `header "${header}" matches ${label}${contentNote}`,
       namedByHeader: h >= 0.85,
+      contentOnly: false,
     };
   }
   if (c === null || c === 0 || !CONTENT_ONLY_ROLES.has(role)) return null;
   const score = hasHeaderRow ? c * UNKNOWN_HEADER_DISCOUNT : c;
   const headerNote = hasHeaderRow ? `header "${header}" not recognised; ` : "no header; ";
-  return { column: -1, role, score, reason: `${headerNote}${percent(c)} of values look like ${label}`, namedByHeader: false };
+  return {
+    column: -1,
+    role,
+    score,
+    reason: `${headerNote}${percent(c)} of values look like ${label}`,
+    namedByHeader: false,
+    contentOnly: true,
+  };
 }
 
 function columnValues(sheet: RawSheet, location: TableLocation, column: number, limit = SAMPLE_ROWS): string[] {
@@ -63,6 +78,17 @@ function columnValues(sheet: RawSheet, location: TableLocation, column: number, 
     .map((row) => row[column] ?? "")
     .filter((value) => value !== "")
     .slice(0, limit);
+}
+
+/** A size field won only because the column holds numbers, with no unit and no header to say which size. */
+function isBareNumberGuess(candidate: Candidate, values: string[]): boolean {
+  if (!candidate.contentOnly || !SIZE_ROLES.has(candidate.role)) return false;
+  const filled = values.filter((value) => !isNullish(value));
+  return filled.length > 0 && filled.every((value) => BARE_NUMBER.test(value.trim()));
+}
+
+function fieldLabel(role: MappableRole): string {
+  return FIELD_DEFINITIONS[role].label;
 }
 
 /**
@@ -74,6 +100,7 @@ export function mapColumns(sheet: RawSheet, location: TableLocation): ColumnMapp
   const hasHeaderRow = location.headerRow !== null;
   const candidates: Candidate[] = [];
   const valuesByColumn = headers.map((_, column) => columnValues(sheet, location, column));
+  const namedByColumn = new Map<number, Candidate[]>();
 
   headers.forEach((header, column) => {
     const values = valuesByColumn[column];
@@ -82,9 +109,10 @@ export function mapColumns(sheet: RawSheet, location: TableLocation): ColumnMapp
       (candidate): candidate is Candidate => candidate !== null && candidate.score >= MAPPING_THRESHOLD,
     );
     // A header that names a field outranks a content-only guess at another one ("Total storage" = 476 GB is not RAM).
-    const named = columnCandidates.some((candidate) => candidate.namedByHeader);
+    const named = columnCandidates.filter((candidate) => candidate.namedByHeader).map((candidate) => ({ ...candidate, column }));
+    namedByColumn.set(column, named);
     for (const candidate of columnCandidates) {
-      if (!named || candidate.namedByHeader) candidates.push({ ...candidate, column });
+      if (named.length === 0 || candidate.namedByHeader) candidates.push({ ...candidate, column });
     }
   });
 
@@ -98,11 +126,52 @@ export function mapColumns(sheet: RawSheet, location: TableLocation): ColumnMapp
     takenRoles.add(candidate.role);
   }
 
+  // Single-valued roles held by a real mapping; a bare-number reservation reads nothing, so it holds nothing.
+  const holderByRole = new Map<MappableRole, Candidate>();
+  for (const hit of assigned.values()) {
+    if (!FIELD_DEFINITIONS[hit.role].multiple && !isBareNumberGuess(hit, valuesByColumn[hit.column])) {
+      holderByRole.set(hit.role, hit);
+    }
+  }
+
+  /** A column whose own header names a field another column already reads, and that has values of its own. */
+  function takenBy(column: number): Candidate | null {
+    const named = [...(namedByColumn.get(column) ?? [])].sort((a, b) => b.score - a.score);
+    const holder = named.map((candidate) => holderByRole.get(candidate.role)).find((hit) => hit && hit.column !== column);
+    if (!holder) return null;
+    const hasValues = columnValues(sheet, location, column, Infinity).some((value) => !isNullish(value));
+    return hasValues ? holder : null;
+  }
+
   return headers.map((header, column) => {
     const hit = assigned.get(column);
     const samples = valuesByColumn[column].slice(0, 3);
     if (!hit) {
-      return { columnIndex: column, header, role: "ignore", confidence: 0, reason: "no field matched", samples };
+      const holder = takenBy(column);
+      if (!holder) {
+        return { columnIndex: column, header, role: "ignore", confidence: 0, reason: "no field matched", samples };
+      }
+      return {
+        columnIndex: column,
+        header,
+        role: "ignore",
+        confidence: 0,
+        reason: `"${fieldLabel(holder.role)}" already comes from column ${columnLetter(holder.column)} ("${headers[holder.column]}"); values here were not read`,
+        samples,
+        unread: { kind: "role-taken", role: holder.role },
+      };
+    }
+    // The role stays taken in the pass above, so no weaker column is handed the same guess.
+    if (isBareNumberGuess(hit, valuesByColumn[column])) {
+      return {
+        columnIndex: column,
+        header,
+        role: "ignore",
+        confidence: 0,
+        reason: BARE_NUMBER_REASON,
+        samples,
+        unread: { kind: "bare-number" },
+      };
     }
     return {
       columnIndex: column,
@@ -115,15 +184,26 @@ export function mapColumns(sheet: RawSheet, location: TableLocation): ColumnMapp
   });
 }
 
+/** Columns with values that are not read: a field taken by another column, or numbers without a unit. */
+export function countUnread(mapping: ColumnMapping[]): number {
+  return mapping.filter((entry) => entry.unread).length;
+}
+
 /** Re-assign one column by hand. A single-valued role moves off any column that had it. */
 export function overrideMapping(mapping: ColumnMapping[], column: number, role: ColumnRole): ColumnMapping[] {
   const exclusive = role !== "ignore" && !FIELD_DEFINITIONS[role].multiple;
+  const previous = mapping.find((entry) => entry.columnIndex === column)?.role;
+  const freedRole = previous !== undefined && previous !== "ignore" && previous !== role ? previous : null;
   return mapping.map((entry) => {
     if (entry.columnIndex === column) {
-      return { ...entry, role, confidence: 1, reason: "set by you" };
+      const { columnIndex, header, samples } = entry;
+      return { columnIndex, header, samples, role, confidence: 1, reason: "set by you" };
     }
     if (exclusive && entry.role === role) {
       return { ...entry, role: "ignore", confidence: 0, reason: `"${role}" moved to another column` };
+    }
+    if (freedRole && entry.unread?.kind === "role-taken" && entry.unread.role === freedRole) {
+      return { ...entry, reason: `"${fieldLabel(freedRole)}" is no longer used by another column; map this column to read it` };
     }
     return entry;
   });

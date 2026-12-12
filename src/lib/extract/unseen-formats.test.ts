@@ -32,6 +32,11 @@ describe("files the samples don't cover", () => {
     expect(asset.manufacturer?.value).toBe("Dell");
     expect(asset.model?.value).toBe("Latitude 7440");
     expect(asset.storage?.value.totalGb).toBe(476);
+    expect(tables[0].assets.map((candidate) => candidate.serial?.value)).not.toContain("10.0.0.5");
+    const unread = tables[0].mapping.filter((entry) => entry.unread);
+    expect(unread.map((entry) => [entry.header, entry.reason])).toEqual([
+      ["Free storage", `"Storage" already comes from column L ("Total storage"); values here were not read`],
+    ]);
   });
 
   it("keeps the whole number when Excel shows a thousands separator", () => {

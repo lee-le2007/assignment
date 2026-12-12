@@ -24,6 +24,27 @@ function extensionOf(fileName: string): string {
   return dot === -1 ? "" : fileName.slice(dot).toLowerCase();
 }
 
+function startsWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
+  return bytes.length >= prefix.length && prefix.every((byte, index) => bytes[index] === byte);
+}
+
+/** A zip (xlsx/xlsm/ods) or OLE (xls) file, whatever its extension says. */
+function isBinaryContainer(bytes: Uint8Array): boolean {
+  return startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]) || startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0]);
+}
+
+/** CSV text from a byte order mark, else strict UTF-8, else windows-1252. TextDecoder drops the BOM itself. */
+function decodeText(bytes: Uint8Array): string {
+  if (startsWith(bytes, [0xef, 0xbb, 0xbf])) return new TextDecoder("utf-8").decode(bytes);
+  if (startsWith(bytes, [0xff, 0xfe])) return new TextDecoder("utf-16le").decode(bytes);
+  if (startsWith(bytes, [0xfe, 0xff])) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 /**
  * The text a person sees in the cell. Long integers in "General" format would be shown as
  * 1.23457E+11 by Excel's formatter, which destroys numeric serials, so those keep their full digits.
@@ -87,10 +108,14 @@ export function readWorkbook(data: ArrayBuffer, fileName: string): RawSheet[] {
     throw new WorkbookReadError(`"${fileName}" is empty (0 bytes).`, "empty");
   }
 
+  const bytes = new Uint8Array(data);
   let workbook: XLSX.WorkBook;
   try {
     // raw: true keeps CSV text as typed — no US-date guessing, no "000123" → 123.
-    workbook = XLSX.read(new Uint8Array(data), { type: "array", raw: TEXT_EXTENSIONS.has(extension), cellDates: false });
+    workbook =
+      TEXT_EXTENSIONS.has(extension) && !isBinaryContainer(bytes)
+        ? XLSX.read(decodeText(bytes), { type: "string", raw: true, cellDates: false })
+        : XLSX.read(bytes, { type: "array", raw: TEXT_EXTENSIONS.has(extension), cellDates: false });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new WorkbookReadError(
@@ -99,8 +124,13 @@ export function readWorkbook(data: ArrayBuffer, fileName: string): RawSheet[] {
     );
   }
 
-  const sheets = workbook.SheetNames.map((name) => toRawSheet(name, workbook.Sheets[name]));
-  if (sheets.every((sheet) => sheet.rows.length === 0)) {
+  const sheets = workbook.SheetNames.map((name, index) => {
+    const sheet = toRawSheet(name, workbook.Sheets[name]);
+    // 1 = hidden, 2 = very hidden; 0 or no flag = visible.
+    const hiddenFlag = workbook.Workbook?.Sheets?.[index]?.Hidden;
+    return hiddenFlag === 1 || hiddenFlag === 2 ? { ...sheet, hidden: true } : sheet;
+  });
+  if (sheets.every((sheet) => sheet.rows.every((row) => row.every((cell) => cell === "")))) {
     throw new WorkbookReadError(`"${fileName}" has no data in any sheet.`, "empty");
   }
   return sheets;

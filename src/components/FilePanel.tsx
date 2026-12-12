@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { countUnread } from "@/lib/extract/map-columns";
 import type { FileResult } from "@/lib/extract/process-file";
 import type { ColumnRole, TableResult } from "@/lib/extract/types";
 import { MappingEditor } from "./MappingEditor";
@@ -51,7 +52,8 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
           ))}
           {file.tables.map((table) => {
             const sheet = file.sheets.find((candidate) => candidate.name === table.sheetName);
-            const unmapped = table.mapping.filter((entry) => entry.role === "ignore" && entry.header).length;
+            const unmapped = table.mapping.filter((entry) => entry.role === "ignore" && entry.header && !entry.unread).length;
+            const unread = countUnread(table.mapping);
             const weak = table.mapping.filter((entry) => entry.role !== "ignore" && entry.confidence < 0.6).length;
             const isEmpty = table.assets.length === 0;
             // A table we could not read opens its mapping straight away: that is the way to fix it.
@@ -61,6 +63,9 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <p>
                     <span className="font-medium">Sheet “{table.sheetName}”</span>
+                    {sheet?.hidden && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">hidden sheet</span>
+                    )}
                     {isEmpty && (
                       <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
                         no assets recognised — map the columns below
@@ -79,6 +84,11 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
                         column{weak + unmapped === 1 ? "" : "s"}
                       </span>
                     )}
+                    {unread > 0 && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+                        {unread} column{unread === 1 ? "" : "s"} not read — check the mapping
+                      </span>
+                    )}
                   </p>
                   <button
                     type="button"
@@ -89,6 +99,11 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
                     {isOpen ? "Hide column mapping" : "Check column mapping"}
                   </button>
                 </div>
+                {sheet?.hidden && (
+                  <p className="mx-3 mb-2 rounded-md bg-amber-50 px-3 py-2 text-amber-900">
+                    This sheet is hidden in the workbook. Its rows are included; check they are still current.
+                  </p>
+                )}
                 {isOpen && (
                   <div className="border-t border-slate-200 px-3 py-3">
                     <MappingEditor

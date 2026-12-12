@@ -22,6 +22,7 @@ export interface CleanAsset {
   department: string | null;
   purchaseDate: string | null;
   notes: string | null;
+  status: string | null;
   warnings: string;
 }
 
@@ -49,6 +50,7 @@ export function toCleanAsset(asset: Asset): CleanAsset {
     department: extra("department"),
     purchaseDate: extra("purchaseDate"),
     notes: extra("notes"),
+    status: extra("status"),
     warnings: asset.warnings.map((warning) => warning.message).join(" "),
   };
 }
@@ -64,7 +66,7 @@ function csvCell(value: string | number | boolean | null): string {
 const CSV_COLUMNS: Array<keyof CleanAsset> = [
   "file", "sheet", "row", "assetType", "isComputer", "manufacturer", "model", "serial", "cpu", "ramGb", "storageGb",
   "storageMedia", "storage", "screenInches", "assetTag", "hostname", "assignedTo", "location", "department",
-  "purchaseDate", "notes", "warnings",
+  "purchaseDate", "notes", "status", "warnings",
 ];
 
 export function toCsv(assets: Asset[]): string {

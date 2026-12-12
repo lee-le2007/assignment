@@ -75,6 +75,53 @@ describe("parseScreen", () => {
   });
 });
 
+describe("French and German units", () => {
+  it.each([
+    ["14,0 Zoll", 14],
+    ["15,6 Zoll", 15.6],
+    ["14 ZOLL", 14],
+    ["13 pouces", 13],
+    ["27 pouce", 27],
+  ])("reads the screen size %s", (raw, inches) => {
+    expect(parseScreen(raw)).toEqual({ value: inches, confidence: 1 });
+  });
+
+  it.each([
+    ["8 Go", 8],
+    ["16Go", 16],
+    ["512 Mo", 0.5],
+  ])("reads the RAM %s", (raw, gb) => {
+    expect(parseRam(raw)).toEqual({ value: gb, confidence: 1 });
+  });
+
+  it("reads Go before a memory word", () => {
+    expect(parseRam("8 Go DDR4")).toEqual({ value: 8, confidence: 1 });
+  });
+
+  it.each([
+    ["512 Go", 512, null],
+    ["1 To", 1000, null],
+    ["1,5 To", 1500, null],
+    ["512 Go SSD", 512, "SSD"],
+    ["1 To HDD", 1000, "HDD"],
+    ["256 Go NVMe", 256, "NVMe"],
+  ])("reads the storage %s", (raw, totalGb, media) => {
+    expect(parseStorage(raw)).toMatchObject({ value: { totalGb, media }, confidence: 1 });
+  });
+
+  it("does not read Mo as a storage unit", () => {
+    expect(parseStorage("500 Mo")).toBeNull();
+  });
+
+  it("does not read a range or a duration as RAM or storage", () => {
+    expect(parseRam("1 to 3 years")).toBeNull();
+    expect(parseStorage("1 to 3 years")).toBeNull();
+    expect(parseRam("36 months")).toBeNull();
+    expect(parseRam("36 mois")).toBeNull();
+    expect(parseRam("36 mo")).toBeNull();
+  });
+});
+
 describe("helpers", () => {
   it("recognises placeholder values", () => {
     expect(["", "-", "N/A", "n/a", "TBC", "unknown"].every(isNullish)).toBe(true);

@@ -17,6 +17,7 @@ export const EXTRA_FIELDS = [
   "department",
   "purchaseDate",
   "notes",
+  "status",
 ] as const;
 
 export type CoreField = (typeof CORE_FIELDS)[number];
@@ -105,6 +106,8 @@ export interface RawSheet {
   rowOffset: number;
   /** Rows beyond the read limit that were not loaded. */
   truncatedRows: number;
+  /** Hidden or very hidden in the workbook (.xlsx/.xls only; SheetJS reports nothing for .ods). */
+  hidden?: boolean;
 }
 
 export interface TableLocation {
@@ -123,6 +126,8 @@ export interface ColumnMapping {
   /** Short human-readable reason for the guess. */
   reason: string;
   samples: string[];
+  /** Set when the column has values but none of them are read. */
+  unread?: { kind: "role-taken"; role: Exclude<ColumnRole, "ignore"> } | { kind: "bare-number" };
 }
 
 export interface SkippedRow {
