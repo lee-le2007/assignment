@@ -1,7 +1,9 @@
 # Data & Environment Safety — this project
 
-This app has no backend, no data store and no deployed environments. Uploaded spreadsheets are parsed in the
-browser and never sent anywhere. That narrows the blueprint's rule to four points:
+This app has no backend and no data store. Its deployments are static builds on S3 + CloudFront in three
+environments, dev → uat → prod (`docs/deploy.md`); each deploy needs the human's go-ahead and goes through
+`scripts/deploy.sh`. Uploaded spreadsheets are parsed in the browser and never
+sent anywhere. That narrows the blueprint's rule to four points:
 
 - **D1** Files stay client-side. No change may upload, log or persist a user's file contents (no telemetry, no
   analytics, no `fetch` with file data). Only bundled samples under `public/samples/` are fetched.
