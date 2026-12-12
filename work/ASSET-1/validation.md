@@ -20,12 +20,13 @@ Repo commands: `npm ci` · `npm run build` · `npm run lint` · `npm test` (Vite
 | Bonus | Duplicate serial warning | unit (`quality`) | two rows sharing a serial → warning on both |
 | Bonus | Mapping override re-extracts | unit (`extract` with forced mapping) | the changed column's field changes in the output |
 | Bonus | Export | unit (`export`) | CSV header + one row per asset; JSON round-trips |
-| AC4/AC5 | Upload → review → fix mapping → export; bad file shows an error | manual (reason: visual surface, interactive drag & drop; brief scope 2–3 h does not warrant an e2e harness) | screenshots in the demo |
+| AC4/AC5 | Upload → review → fix mapping → export; bad file shows an error | e2e (`e2e/upload-flow.e2e.ts`, Playwright on the static build) | 42 rows from the 3 samples; remap and revert; unmappable file fixed by hand; 3 distinct error messages while earlier results stay; remove; CSV export |
+| D1 | Uploaded file never leaves the browser | e2e | no request other than same-origin GET during an upload |
+| AC4 | Drag & drop itself, layout | manual (reason: visual surface; the e2e tests use the file input) | screenshots in the demo |
 | build | Clean install compiles | build | `npm ci && npm run build` exit 0 |
 
 ## Test debt
-- No e2e (Playwright) spec for the upload flow. The UI is thin over the unit-tested `lib/`. Warranted if the app
-  lives beyond the challenge.
+- Paid: the upload flow now has a Playwright suite (`npm run e2e`). Still manual: drag & drop and layout.
 
 ## Executed results (apply, local)
 | Check | Command | Result |
@@ -57,5 +58,11 @@ QA reviewer (verify mode) also re-ran M1 (empty guard), M3 (TOTAL skip), M4 (ove
 
 | Upload tracker: `finish` always true (old behaviour) | `upload-requests.test.ts` | 4 red. Restored: green |
 | Upload tracker: `cancel` does nothing | `upload-requests.test.ts` | 2 red. Restored: green |
+
+### E2E (Playwright 1.65.1, Chromium, static build)
+| Check | Command | Result |
+|---|---|---|
+| Suite | `npm run e2e` | 7 passed |
+| Seen red | app code mutated, rebuilt, suite re-run | remap ignored → 2 red (mapping, unmappable file); remove keeps result → 1 red; new upload replaces all → 3 red; file POSTed to a server → 1 red (D1); CSV export drops a row → 1 red. Restored: 7 green |
 
 Not run: `npm ci` on a clean tree (the dependency set was installed with `npm install`; `package-lock.json` is in the tree).
