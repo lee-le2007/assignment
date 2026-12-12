@@ -38,7 +38,7 @@ and most unseen layouts: 47 of 61 cases pass. The 14 that do not pass have **8 i
 | G7 | TC-50, TC-51 | Vocabulary has no printer families (LaserJet) and no VM words |
 | G8 | TC-52 | `extractModel` starts the model *after* the brand, dropping words before it |
 | G9 | TC-23, TC-53 | Hidden sheets and status columns are not read at all. A product decision is needed (Open) |
-| – | TC-34 | Behaves as designed ("or flagged for the user"): left as Ignore below threshold |
+| – | TC-34 | Depends on layout: `Size` alone forms no table; beside a Serial column it becomes RAM 14 GB at 0.56 (flagged). Same cause as the bare-number case in G4 |
 | – | TC-12 | Not run: no password-protected fixture |
 
 G1 and G2 are the high-priority items. G1 garbles every non-ASCII name with no warning, and the bundled
@@ -119,8 +119,10 @@ and one-value-per-cell. ← Defect: none of those three holds across real files 
   unknown-header discount (0.4 × 0.8 = 0.32). ← Defect: header normalisation is ASCII-only, and the
   vocabulary is English-only. Columns that do map (`Hersteller`, `Prozessor`…) map by **content**, not by name.
   So whether `Écran` maps depends on its values (E23): `14"` → screen by content; `14 pouces` → unmapped (the
-  ASSET-4 result); a bare `14` → **storage** at 0.4, because a bare number scores 0.5 as storage and 0.4 as screen.
-  That last case is a confident wrong value, which the ticket's summary forbids.
+  ASSET-4 result); a bare `14` → **storage** at 0.4. A bare number carries no unit, so the ranking between fields is
+  fixed whatever the value: RAM 0.7 > storage 0.5 > screen 0.4. Storage won here only because `Mémoire` had already
+  taken RAM. The value's confidence is 0.42, below the 0.6 review threshold, so it is shown as a **flagged** wrong
+  guess ("Double-check: storage"), not a confident one (E24).
 - **G5** Symptom: screen empty. ← Mechanism: the regex in `parseScreen` is anchored with `^`
   (`normalise.ts:75`), so `1920x1080 14"` fails on its leading `19` (rejected as a resolution) and nothing later
   in the cell is tried. ← Defect: an anchored match in `parseScreen`.
@@ -163,6 +165,7 @@ and one-value-per-cell. ← Defect: none of those three holds across real files 
 | E21 | G1 cause isolated; G4(a) independent of G1 | SheetJS + source | `XLSX.read` variants; `normaliseHeader` | default `JÃ¼rgen`; `codepage: 65001` → `Jürgen`; with BOM → `Jürgen`; `normaliseHeader("Écran")` → `"cran"`, `("Mémoire")` → `"m moire"`, `("Bildschirm")` scores none | local |
 | E22 | Samples can't reveal G1 | fixture | `grep -c $'[\x80-\xff]'` on both CSVs | `0` and `0`; no BOM (`xxd` → `41 73 73`) | local |
 | E23 | G4: French screen mapping depends on value | synthetic CSV | `processFile("fr.csv", …)` varying the `Écran` value | `14"` → screen (0.8); `14 pouces` → ignore (0); `14` → storage (0.4, "50% of values look like storage") | local |
+| E24 | G4: bare-number guess is flagged, not confident; headerless bare numbers map by fixed ranking | synthetic CSV | `processFile` on the FR file with `14`; headerless `Dell,SN0012345,i5-1135G7,16,512` | storage `confidence: 0.42` (< 0.6 `LOW_CONFIDENCE`, `quality.ts:4`); headerless mapping `ram(0.7), storage(0.5)` | local |
 
 ## 6. Impact
 - **Bundled samples:** none. TC-54 passes (42 rows, 38 computers). The samples are pure ASCII (E22) and have no
@@ -174,8 +177,9 @@ and one-value-per-cell. ← Defect: none of those three holds across real files 
   breaks AC1. It also degrades header matching for those files.
 - **G2:** every sheet laid out as side-by-side tables loses all but the left table, and nothing tells the user
   (AC2 "never drop silently"). This is the only gap that loses data rather than mislabelling it.
-- **G4 bare-number case:** a screen column with bare numbers and an unrecognised header becomes *storage*:
-  wrong data with a confidence score attached, not just an empty field.
+- **G4 bare-number case:** a column of bare numbers under an unrecognised header (or no header) is guessed as
+  RAM, storage or screen in a fixed order, whatever its values. The guess is flagged for review (confidence 0.42 in
+  E24), but it is still a wrong value in the table.
 - **G3–G8:** one field is wrong or empty per affected row. Every one is visible in review and correctable by hand: G3 and G4 by remapping the column in the
   mapping editor; G5–G8 only by editing the exported file, because remapping cannot fix a parsed value.
 - **Environments:** reproduced `local` only. HEAD's `src/` matches build `ebdda8a`. ASSET-4 says TC-07
@@ -214,8 +218,9 @@ and one-value-per-cell. ← Defect: none of those three holds across real files 
 
 ## 8b. Scope decided for this round (2026-12-12)
 The human chose **G1, G2 and G4** for the next plan. G4 includes the bare-number case, where a screen column is
-mapped as storage. These are the gaps that garble text, drop data silently or give a confident wrong value.
-G3 and G5–G8 are deferred. G9 is out of scope this round, so Q3 and Q4 do not block `/plan`.
+mapped as storage. These are the gaps that garble text, drop data silently or show a wrong (flagged) value.
+G3 and G5–G8 are deferred. G9 was first out of scope. After the human answered Q3 and Q4, hidden sheets and the
+status column were added to this round. The password prompt (Q6) goes to ASSET-5.
 
 ## 9. Estimate
 - G1 0.5 h · G2 1.5 h · G3 0.5 h · G4 1 h · G5–G8 1 h together. Each estimate includes unit tests.
@@ -227,8 +232,8 @@ G3 and G5–G8 are deferred. G9 is out of scope this round, so Q3 and Q4 do not 
 |---|---|---|---|
 | Q1 | Should a NAS count as a "server"? | Brief; AC5 lists `storage` as its own class | **Answered** by AC5: `storage`, computer status unclear, flagged (TC-48 passes). |
 | Q2 | Keep Cost Centre / Purchased / Assigned To / Location? | Brief "anything else useful is a bonus" | **Answered:** kept as extras. |
-| Q3 | Hidden sheets: include, skip or include with a note? (TC-23) | ASSET-1 AC2 says "every sheet is processed", which is silent on hidden sheets; TC-23 accepts "reported as hidden, or skipped with a note" | **Open, deferred** (G9 out of scope this round): product owner (ticket reporter). Either TC-23 option passes; the code currently does neither. |
-| Q4 | Disposed / stolen devices: keep as a field, or exclude from the active count? (TC-53) | AC5/AC6 have no lifecycle status; TC-53 accepts either | **Open, deferred** (G9 out of scope this round): product owner. Today `Status` is not even kept as an extra. |
-| Q5 | Is TC-34 (`Size` = 14 left as Ignore) a pass? | TC-34 expected "Screen, or flagged for the user"; AC7 lets the user map it | **Open, low:** reporter to say whether "Ignore + editable mapping" counts as "flagged". |
-| Q6 | TC-12 has no password-protected fixture | `fixtures/`, `public/samples/`: none; `read-workbook.ts:97` message already names the case | **Open**: needs a fixture made in Excel (SheetJS cannot write encrypted files). |
-| Q7 | Does TC-07 really reproduce on prod, as ASSET-4 says? | Not re-checked; prod is the same static build | **Inferred yes:** the defect is in client-side code that is identical across environments. |
+| Q3 | Hidden sheets: include, skip or include with a note? (TC-23) | ASSET-1 AC2 says "every sheet is processed", which is silent on hidden sheets; TC-23 accepts "reported as hidden, or skipped with a note" | **Answered (human, 2026-12-12):** read hidden sheets, and mark them with a note plus a highlighted "hidden" badge in the UI. TC-23 expectation to be updated to this |
+| Q4 | Disposed / stolen devices: keep as a field, or exclude from the active count? (TC-53) | AC5/AC6 have no lifecycle status; TC-53 accepts either | **Answered (human, 2026-12-12):** keep status as a field (an extra column on the asset). Not excluded from counts. TC-53 expectation to be updated to this |
+| Q5 | Is TC-34 (`Size` = 14 left as Ignore) a pass? | TC-34 expected "Screen, or flagged for the user"; AC7 lets the user map it | **Provisionally answered (human, 2026-12-12):** count TC-34 as passing for now; the human will review it again |
+| Q6 | TC-12 has no password-protected fixture | `fixtures/`, `public/samples/`: none; `read-workbook.ts:97` message already names the case | **Answered (human, 2026-12-12):** a password-protected fixture will be provided, and the import UI will ask the user for the password. **Constraint found:** the installed SheetJS 0.20.3 community build cannot decrypt modern encrypted `.xlsx`: `parse_xlsxcfb` calls `decrypt_agile`/`decrypt_std76`, which this build does not define (`grep` finds no definition), so it always throws "File is password-protected" (`node_modules/xlsx/xlsx.mjs:26832`). Only legacy `.xls` has a password path (`:20062`). Supporting `.xlsx` needs ECMA-376 decryption via WebCrypto or a new dependency: a deploy-contract change |
+| Q7 | Does TC-07 really reproduce on prod, as ASSET-4 says? | Not re-checked; prod is the same static build | **Closed (human, 2026-12-12):** skipped, not checked |
