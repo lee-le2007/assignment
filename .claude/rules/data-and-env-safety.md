@@ -1,0 +1,15 @@
+# Data & Environment Safety — this project
+
+This app has no backend, no data store and no deployed environments. Uploaded spreadsheets are parsed in the
+browser and never sent anywhere. That narrows the blueprint's rule to four points:
+
+- **D1** Files stay client-side. No change may upload, log or persist a user's file contents (no telemetry, no
+  analytics, no `fetch` with file data). Only bundled samples under `public/samples/` are fetched.
+- **D2** Fixtures are synthetic or the provided samples. Never commit a real asset register: serials and owner
+  names are personal/company data.
+- **D3** No env vars or secrets are needed. A change that introduces one is a deploy-contract change and must be
+  raised first (`test-strategy.md`, build & deploy contract).
+- **D4** Exported CSV is untrusted output for spreadsheet apps: keep the formula-injection guard in `export.ts`.
+
+The blueprint's environment matrix, write sessions and promotion rules do not apply here; `/apply` runs `local` only.
+The `env-guard` hook stays on as a general guard: it blocks shell commands that read env files or print the environment.

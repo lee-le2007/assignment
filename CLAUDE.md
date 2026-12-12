@@ -1,0 +1,46 @@
+# Project instructions
+
+@.claude/rules/engineering-conduct.md
+@.claude/rules/proportionality.md
+@.claude/rules/code-quality.md
+@.claude/rules/concurrency-safety.md
+@.claude/rules/test-strategy.md
+@.claude/rules/data-and-env-safety.md
+@.claude/rules/secrets-and-output.md
+@.claude/rules/git-safety.md
+@.claude/rules/agents-safety.md
+
+## How work flows here
+
+Every ticket lives in `work/<KEY>/`. Skills hand artifacts to each other:
+
+| Step | Skill | Produces |
+|---|---|---|
+| Investigate | `/investigate <KEY>` | `rca.md` |
+| Plan | `/plan <KEY>` | `spec.md`, `validation.md` |
+| Apply | `/apply <KEY> local` | code edits, `apply-result.md` |
+| Self-review | `/self-review` | review blocks (adjacents, test debt) for the commit |
+
+The local artifact is the source of truth. When a later step finds a gap, re-run the earlier skill.
+
+## Gates that always bind
+
+- **Knowledge gate before any code edit** (`/knowledge-gate`): read `knowledge/dev-rules.md` and the matching
+  entries of `knowledge/lessons.md` before the first edit of a task. A hook blocks code edits until
+  `knowledge/lessons.md` has been read in the current turn.
+- **Run the code**: typecheck, lint and the affected tests via the repo's real commands. Reading a diff is not verification.
+- **Files stay in the browser** (`data-and-env-safety.md`): nothing a user uploads is sent, logged or stored.
+
+## Repo commands
+
+| What | Command |
+|---|---|
+| Install (clean) | `npm ci` |
+| Build | `npm run build` |
+| Lint | `npm run lint` |
+| Unit tests | `npm test` |
+| Start locally | `npm start` |
+
+## Commits and PRs
+
+Conventional-commit subject line only, e.g. `fix(PROJ-123): handle empty invoice list`. No AI attribution trailers.

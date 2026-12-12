@@ -1,0 +1,12 @@
+Asset ID,Service Tag,Mfr,Device,Proc,Memroy (MB),Disk,Monitor Size,Owner
+London office,,,,,,,,
+LON-001,7XK2M31,Dell,Latitude 7440,i7-1365U,16384,512 GB NVMe,14,A. User
+LON-002,000123456789,Lenovo,ThinkPad T16 Gen 2,Ryzen 7 PRO 7840U,32768,1TB SSD,16,B. User
+LON-003,MXL3456QWE,Hewlett-Packard,EliteDesk 800 G9 Mini,i5-12500T,8192,256GB SSD,,Kiosk
+Asset ID,Service Tag,Mfr,Device,Proc,Memroy (MB),Disk,Monitor Size,Owner
+Paris office,,,,,,,,
+PAR-001,C02ZX1Y2MD6M,Apple,MacBook Air 13 M3,Apple M3,8192,512GB,13.6,C. User
+PAR-002,SGH234X0AB,HPE,ProLiant DL20 Gen11,Xeon E-2434,65536,2 x 1.92TB SSD,,
+PAR-003,CN0KM1234,Dell,UltraSharp U2723QE Monitor,,,,27,D. User
+PAR-004,7XK2M31,Dell,Latitude 7440,i7-1365U,16384,512 GB NVMe,14,A. User
+Total: 7 assets,,,,,,,,
