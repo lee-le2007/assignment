@@ -110,6 +110,31 @@ const TYPE_WORDS: Array<{ pattern: RegExp; type: AssetType }> = [
   { pattern: /\b(phones?|mobile|iphone|smartphone|handset)\b/i, type: "phone" },
 ];
 
+/**
+ * French and German type names, matched against the whole (accent-folded) cell only: "portable" alone is a
+ * laptop, but "portable SSD" is not, so these are not free-text type words.
+ */
+const LOCAL_TYPE_NAMES: ReadonlyMap<string, AssetType> = new Map<string, AssetType>([
+  ["portable", "laptop"],
+  ["ordinateur portable", "laptop"],
+  ["pc portable", "laptop"],
+  ["ordinateur fixe", "desktop"],
+  ["pc fixe", "desktop"],
+  ["serveur", "server"],
+  ["tablette", "tablet"],
+  ["ecran", "monitor"],
+  ["bildschirm", "monitor"],
+  ["imprimante", "peripheral"],
+  ["drucker", "peripheral"],
+  ["telephone", "phone"],
+  ["handy", "phone"],
+]);
+
+/** Type named by a whole cell in French or German ("Écran" → monitor), given the accent-folded cell. */
+export function localTypeName(foldedCell: string): AssetType | null {
+  return LOCAL_TYPE_NAMES.get(foldedCell) ?? null;
+}
+
 const COMPUTER_TYPES: ReadonlySet<AssetType> = new Set(["laptop", "desktop", "workstation", "server", "tablet"]);
 const NON_COMPUTER_TYPES: ReadonlySet<AssetType> = new Set(["monitor", "peripheral", "network", "phone"]);
 

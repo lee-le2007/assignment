@@ -1,5 +1,5 @@
 import type { ColumnRole } from "./types";
-import { isNullish, parseRam, parseScreen, parseStorage } from "./normalise";
+import { foldAccents, isNullish, parseRam, parseScreen, parseStorage } from "./normalise";
 import { parseSpecs } from "./parse-specs";
 import { canonicalBrand, findFamily, findTypeWord } from "./vocabulary";
 
@@ -19,6 +19,8 @@ interface FieldDefinition {
 
 const DATE_LIKE = /^(\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|\d{1,2}[\s-][a-z]{3,9}[\s-]\d{2,4}|[a-z]{3,9}\s\d{1,2},?\s\d{4})$/i;
 const SERIAL_LIKE = /^[a-z0-9][a-z0-9\-/.]{4,24}$/i;
+/** "8 to 16 GB", "1 to 3 years": a range, not one size (and not the French unit "To"). */
+const NUMBER_RANGE = /\d\s+to\s+\d/i;
 const CPU_HINT = /\b(i[3579]\b|i[3579]-|core|xeon|ryzen|epyc|threadripper|celeron|pentium|atom|snapdragon|apple m\d|m[1-5](\s(pro|max|ultra))?$)/i;
 
 function looksLikeSerial(value: string): number {
@@ -40,38 +42,43 @@ export const FIELD_DEFINITIONS: Record<MappableRole, FieldDefinition> = {
   assetType: {
     label: "Asset type",
     synonyms: ["type", "device type", "asset type", "category", "asset category", "class", "asset class", "kind",
-      "equipment type", "form factor", "hardware type", "device category", "item type"],
+      "equipment type", "form factor", "hardware type", "device category", "item type", "typ", "geratetyp", "geraetetyp",
+      "categorie"],
     content: (v) => (findTypeWord(v) && v.trim().split(/\s+/).length <= 3 ? 1 : 0),
   },
   manufacturer: {
     label: "Manufacturer",
-    synonyms: ["manufacturer", "make", "brand", "vendor", "mfr", "mfg", "maker", "oem", "manufacturer name"],
+    synonyms: ["manufacturer", "make", "brand", "vendor", "mfr", "mfg", "maker", "oem", "manufacturer name", "hersteller",
+      "marque", "fabricant", "constructeur"],
     content: (v) => (canonicalBrand(v) ? 1 : 0),
   },
   model: {
     label: "Model",
-    synonyms: ["model", "model name", "model no", "model number", "product", "product name", "model description"],
+    synonyms: ["model", "model name", "model no", "model number", "product", "product name", "model description",
+      "modell", "modele"],
     excludes: ["cpu", "processor"],
     content: (v) => (findFamily(v) ? 0.8 : /[a-z]/i.test(v) && /\d/.test(v) && v.length <= 40 ? 0.3 : 0),
   },
   serial: {
     label: "Serial number",
     synonyms: ["serial", "serial no", "serial number", "s n", "sn", "serial num", "service tag", "svc tag",
-      "serialnumber", "serial nr"],
+      "serialnumber", "serial nr", "seriennummer", "numero de serie", "no de serie", "n de serie"],
     excludes: ["asset", "inventory"],
     content: looksLikeSerial,
   },
   cpu: {
     label: "CPU",
-    synonyms: ["cpu", "processor", "proc", "chip", "cpu model", "processor type", "processor model"],
+    synonyms: ["cpu", "processor", "proc", "chip", "cpu model", "processor type", "processor model", "prozessor",
+      "processeur"],
     content: (v) => (CPU_HINT.test(v) ? 1 : 0),
   },
   ram: {
     label: "RAM",
-    synonyms: ["ram", "memory", "mem", "installed memory", "physical memory", "ram size", "memory size", "installed ram"],
+    synonyms: ["ram", "memory", "mem", "installed memory", "physical memory", "ram size", "memory size", "installed ram",
+      "arbeitsspeicher", "memoire", "memoire vive"],
     excludes: ["storage", "disk"],
     content: (v) => {
-      if (/ssd|hdd|nvme|tb\b/i.test(v)) return 0;
+      if (/ssd|hdd|nvme|tb\b/i.test(v) || NUMBER_RANGE.test(v)) return 0;
       const ram = parseRam(v);
       return ram ? ram.confidence : 0;
     },
@@ -79,8 +86,10 @@ export const FIELD_DEFINITIONS: Record<MappableRole, FieldDefinition> = {
   storage: {
     label: "Storage",
     synonyms: ["storage", "disk", "hdd", "ssd", "hard drive", "hard disk", "drive", "disk size", "storage capacity",
-      "capacity", "hdd ssd", "disk space", "storage size"],
+      "capacity", "hdd ssd", "disk space", "storage size", "festplatte", "disque", "disque dur", "stockage",
+      "speicherplatz"],
     content: (v) => {
+      if (NUMBER_RANGE.test(v)) return 0;
       const storage = parseStorage(v);
       if (!storage) return 0;
       return storage.value.media || /tb/i.test(v) ? 1 : 0.5;
@@ -88,7 +97,8 @@ export const FIELD_DEFINITIONS: Record<MappableRole, FieldDefinition> = {
   },
   screen: {
     label: "Screen size",
-    synonyms: ["screen", "screen size", "display", "display size", "monitor size", "diagonal", "lcd", "panel size"],
+    synonyms: ["screen", "screen size", "display", "display size", "monitor size", "diagonal", "lcd", "panel size",
+      "bildschirm", "bildschirmgrosse", "ecran", "taille ecran", "diagonale"],
     content: (v) => {
       const screen = parseScreen(v);
       return screen ? (screen.confidence === 1 ? 1 : 0.4) : 0;
@@ -131,6 +141,11 @@ export const FIELD_DEFINITIONS: Record<MappableRole, FieldDefinition> = {
     content: (v) => (DATE_LIKE.test(v.trim()) || /^\d{5}$/.test(v.trim()) ? 1 : 0),
   },
   notes: { label: "Notes", synonyms: ["notes", "note", "comments", "comment", "remarks", "remark"], multiple: true },
+  // Header-only: a column of words is never guessed as status. Not "state", which is a region in address exports.
+  status: {
+    label: "Status",
+    synonyms: ["status", "asset status", "device status", "lifecycle", "lifecycle status", "statut", "etat", "zustand"],
+  },
 };
 
 export const MAPPABLE_ROLES = Object.keys(FIELD_DEFINITIONS) as MappableRole[];
@@ -139,10 +154,9 @@ export function roleLabel(role: ColumnRole): string {
   return role === "ignore" ? "Ignore" : FIELD_DEFINITIONS[role].label;
 }
 
-/** "Serial #" → "serial no", "S/N" → "s n", "RAM (GB)" → "ram gb". */
+/** "Serial #" → "serial no", "S/N" → "s n", "RAM (GB)" → "ram gb", "Écran" → "ecran". */
 export function normaliseHeader(header: string): string {
-  return header
-    .toLowerCase()
+  return foldAccents(header)
     .replace(/#/g, " no ")
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")

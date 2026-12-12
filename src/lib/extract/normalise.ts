@@ -7,6 +7,11 @@ export function isNullish(value: string): boolean {
   return NULLISH.has(value.trim().toLowerCase());
 }
 
+/** Lowercase with accents removed, for matching only: "Écran" → "ecran", "Größe" → "grosse". */
+export function foldAccents(text: string): string {
+  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss");
+}
+
 /** Unit written in a header, e.g. "Mem (MB)" → "mb", "Screen (in)" → "in". */
 export type UnitHint = "mb" | "gb" | "tb" | "in" | null;
 
@@ -28,21 +33,28 @@ function toNumber(text: string): number {
   return Number.parseFloat(ungrouped.replace(",", "."));
 }
 
+/** French "go"/"mo" are also English words, so they count only at the end or before a memory word. */
+const AFTER_FRENCH_RAM_UNIT = /^\s*(?:(?:(?:lp)?ddr\w*|ram)\b[\s\S]*)?$/;
+
 /**
- * A RAM cell: "16GB", "16 gig", "32768 MB", "2 x 8GB", "DDR4 16GB", "16" (unit from header or guessed).
+ * A RAM cell: "16GB", "16 gig", "32768 MB", "2 x 8GB", "DDR4 16GB", "8 Go", "16" (unit from header or guessed).
  * A bare number ≥ 512 with no unit is read as MB (nobody has 512 GB in a laptop column and
  * "16384" is a common MB export); anything else bare is GB with lower confidence.
+ * A number followed by words but no unit ("36 months") is not RAM.
  */
 export function parseRam(raw: string, unitHint: UnitHint = null): ParsedValue<number> | null {
   const text = raw.trim().toLowerCase().replace(/^(?:(?:lp)?ddr\d?x?|ram|memory)\s*[:-]?\s*/, "");
   if (isNullish(text)) return null;
   const match =
-    /^(?:(\d+)\s*[x×]\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)\s*(gb|gib|g|gig|gigs|gigabytes?|mb|mib|megabytes?|tb)?\b/.exec(
+    /^(?:(\d+)\s*[x×]\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)\s*(gb|gib|g|gig|gigs|gigabytes?|mb|mib|megabytes?|tb|go|mo)?\b([\s\S]*)$/.exec(
       text,
     );
   if (!match) return null;
-  const amount = toNumber(match[2]) * (match[1] ? Number.parseInt(match[1], 10) : 1);
   const written = match[3];
+  const rest = match[4];
+  if ((written === "go" || written === "mo") && !AFTER_FRENCH_RAM_UNIT.test(rest)) return null;
+  if (!written && /^\s*\p{L}/u.test(rest)) return null;
+  const amount = toNumber(match[2]) * (match[1] ? Number.parseInt(match[1], 10) : 1);
   // Only size units mean anything for RAM; an inch hint from a mislabelled header is ignored.
   const unit = written ?? (unitHint === "in" ? null : unitHint);
   let gb: number;
@@ -67,12 +79,12 @@ export function parseRam(raw: string, unitHint: UnitHint = null): ParsedValue<nu
 const SCREEN_MIN_IN = 7;
 const SCREEN_MAX_IN = 49;
 
-/** A screen cell: '14"', "14 inch", "14.2in", "24-inch", "14". */
+/** A screen cell: '14"', "14 inch", "14.2in", "24-inch", "14,0 Zoll", "13 pouces", "14". */
 export function parseScreen(raw: string, unitHint: UnitHint = null): ParsedValue<number> | null {
   const text = raw.trim().toLowerCase();
   if (isNullish(text)) return null;
   // (?![\dx×]) rejects resolutions such as "1920x1080".
-  const match = /^(\d{1,2}(?:[.,]\d{1,2})?)(?![\dx×])\s*(?:-?\s*(inch(?:es)?|in\b|"|”|''|′′))?/.exec(text);
+  const match = /^(\d{1,2}(?:[.,]\d{1,2})?)(?![\dx×])\s*(?:-?\s*(inch(?:es)?|in\b|zoll\b|pouces?\b|"|”|''|′′))?/.exec(text);
   if (!match) return null;
   const inches = toNumber(match[1]);
   if (inches < SCREEN_MIN_IN || inches > SCREEN_MAX_IN) return null;
@@ -92,8 +104,14 @@ export function detectMedia(text: string): StorageMedia | null {
   return MEDIA_PATTERNS.find(({ pattern }) => pattern.test(text))?.media ?? null;
 }
 
-/** "4 x 1.92TB" / "2x 1TB" / "512GB" → GB (decimal, as disks are sold). */
-const SIZE_TOKEN = /(?<![a-z0-9.])(?:(\d+)\s*[x×]\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)\s*(tb|gb|mb)(?![a-z0-9])/gi;
+/**
+ * "4 x 1.92TB" / "2x 1TB" / "512GB" / "1 To" → GB (decimal, as disks are sold).
+ * French "to"/"go" are also English words, so they count only at the end or before a media word.
+ */
+const SIZE_TOKEN =
+  /(?<![a-z0-9.])(?:(\d+)\s*[x×]\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)\s*(?:(tb|gb|mb)(?![a-z0-9])|(to|go)(?=\s*$|\s+(?:nvme|m\.2|ssd|flash|sas|emmc|hdd|sata)\b))/gi;
+
+const FRENCH_SIZE_UNITS: Record<string, string> = { to: "tb", go: "gb" };
 
 export function formatCapacity(gb: number): string {
   if (gb >= 1000) {
@@ -135,7 +153,8 @@ export function parseStorage(raw: string, unitHint: UnitHint = null): ParsedValu
   const parts: Array<{ count: number; sizeGb: number }> = [];
   for (const match of text.matchAll(SIZE_TOKEN)) {
     const count = match[1] ? Number.parseInt(match[1], 10) : 1;
-    parts.push({ count, sizeGb: sizeToGb(toNumber(match[2]), match[3]) });
+    const unit = match[3] ?? FRENCH_SIZE_UNITS[match[4].toLowerCase()];
+    parts.push({ count, sizeGb: sizeToGb(toNumber(match[2]), unit) });
   }
   if (parts.length > 0) {
     const storage = buildStorage(parts, media);

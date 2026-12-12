@@ -13,9 +13,9 @@ import type {
 import { ASSET_TYPES } from "./types";
 import { headerTexts, locateTables } from "./locate-table";
 import { mapColumns } from "./map-columns";
-import { cleanText, isNullish, parseRam, parseScreen, parseStorage, unitHintFromHeader } from "./normalise";
+import { cleanText, foldAccents, isNullish, parseRam, parseScreen, parseStorage, unitHintFromHeader } from "./normalise";
 import { parseSpecs, type ParsedSpecs } from "./parse-specs";
-import { canonicalBrand, findFamily, findTypeWord, isComputerType } from "./vocabulary";
+import { canonicalBrand, findFamily, findTypeWord, isComputerType, localTypeName } from "./vocabulary";
 
 const TOTAL_ROW = /^(grand\s+)?(total|sum|subtotal|count|totals)\b/i;
 
@@ -37,6 +37,8 @@ function classifyTypeCell(raw: string): ParsedValue<AssetType> {
   const text = raw.trim().toLowerCase();
   const exact = ASSET_TYPES.find((type) => type === text);
   if (exact) return { value: exact, confidence: 1 };
+  const local = localTypeName(foldAccents(raw.trim()));
+  if (local) return { value: local, confidence: 1 };
   const word = findTypeWord(raw);
   if (word) return { value: word.type, confidence: 0.95 };
   return { value: "other", confidence: 0.4 };

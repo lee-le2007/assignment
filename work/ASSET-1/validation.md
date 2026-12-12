@@ -27,7 +27,7 @@ Fixtures are synthetic bytes or grids built inline (D2), plus the three bundled 
 | TC-70 | new | `broken.csv` = `50 4B 03 04` + junk; `locked.csv` = `D0 CF 11 E0 A1 B1 1A E1` + 500 zero bytes | "could not be read" error; never decoded as text | unit |
 | TC-71 | new | `bom-only.csv` = `EF BB BF`; `utf16-empty.csv` = `FF FE` | "has no data in any sheet" error; no crash | unit |
 | TC-72 | new | UTF-16LE BOM: `Serial,Purchased` / `000123,01/02/2025` | Serial `000123`; date text unchanged | unit |
-| TC-73 | gap | UTF-16LE **without** BOM: `Serial,RAM` / `NB0006,16 GB` | Open: no assets or a read error; never NUL-polluted values | unit |
+| TC-73 | gap | UTF-16LE **without** BOM: `Serial,RAM` / `NB0006,16 GB` | Open: no assets or a read error; never NUL-polluted values. Today: 0 assets, but NULs reach the mapping headers (`S\u0000e\u0000r…`). Left for a later encoding ticket | unit |
 | TC-74 | gap | UTF-8 text `City` / `Zürich` saved as `city.xlsx` | Open: shown as `ZÃ¼rich` today | unit |
 | TC-77 | new | UTF-8, no BOM: `sep=;` / `Serial;Owner` / `SP0007;Zoë` | 1 asset `SP0007`, owner `Zoë`; the `sep=;` line is neither header nor asset | unit |
 | TC-78 | new | Upload `utf8.csv` (TC-07 bytes) and `utf16.csv` (same rows, UTF-16LE BOM) together | 2 panels, 1 asset each; `Jürgen Müller` shown twice; no `Ã`; no non-GET or cross-origin request | **e2e** |
@@ -43,10 +43,10 @@ Fixtures are synthetic bytes or grids built inline (D2), plus the three bundled 
 | TC-81 | new | TC-31 layout; user sets A to Asset tag | B stays `ignore` with `unread`; reason now `"Serial number" is no longer used by another column; map this column to read it` | unit |
 | TC-82 | new | `Serial,Serial` / `AA0001,N/A` / `AA0002,-` / `AA0003,` | B not flagged (no real values); no badge | unit |
 | TC-83 | new | `Serial,Notes,Notes` / `AA0001,boxed,spare charger` | Both Notes mapped; no `unread`; no badge | unit |
-| TC-84 | new | `Serial,Cost centre,Owner phone` / `AA0001,CC-410,+00 000 0000` | Extra columns `no field matched`, no `unread`; no badge | unit |
+| TC-84 | **changed** | `Serial,Budget code,Phone number` / `AA0001,CC-410,+00 000 0000` | Extra columns `no field matched`, no `unread`; no badge. *Input changed: `Cost centre` and `Owner phone` already map to department and assigned-to by existing synonyms; `Owner phone` → assigned-to is a wrong mapping, tracked in ASSET-6* | unit |
 | TC-85 | new | 20-column management-tool export (`unseen-formats.test.ts`: Total storage 476 GB, Free storage 210 GB) | Exactly 1 column not read: `Free storage`, reason names `Total storage`; storage 476; IP never serial | unit |
 | TC-86 | new | `sample_assets_1.xlsx` (both sheets), `sample_assets_2.csv`, `unseen_layout.csv` | 0 columns marked "not read" on every sheet | unit |
-| TC-89 | new | TC-21 layout, laptops on rows 2–3, servers on rows 2–5 | 2 assets; rows 4–5 skipped ("no asset fields found"), never empty assets; badge 3 | unit |
+| TC-89 | **changed** | TC-21 layout, laptops on rows 2–3, servers on rows 2–5 | 2 assets; rows 4–5 skipped with reason `no mapped values`, never empty assets; badge 3. *Wording changed from "no asset fields found" to the reason the app gives* | unit |
 | TC-90 | new | Stacked: `Model,Serial,RAM` + 2 laptops, blank row, `Hostname,Serial,RAM` + 2 servers | No asset with serial `Serial`; server rows extracted under their own header | unit |
 | TC-87 | new | Upload `dup.csv` = `Serial,Serial,Model` / `AA0001,BB0001,Latitude 5440` | Panel shows 1 asset and a separate "1 column not read — check the mapping" badge; mapping shows the reason; set B to Ignore → badge gone | **e2e** |
 | TC-88 | new | Upload `dup.csv`, remove it, upload it again | Badge reads 1, not 2; summary 1 row | **e2e** |
@@ -67,7 +67,7 @@ Fixtures are synthetic bytes or grids built inline (D2), plus the three bundled 
 | TC-92 | new | `N° de série` / `FR0008` | Serial | unit |
 | TC-93 | new | `Bildschirmgröße`, `Bildschirmgrösse`, `Taille écran`, `Diagonale`, `ÉCRAN`, each with `14` | Each → screen; 14 | unit |
 | TC-94 | new | `Speicher` / `16 GB`; `Speicherplatz` / `512 GB` | `Speicher` not matched by header; `Speicherplatz` → storage 512 | unit |
-| TC-95 | new | `Stock` (3, 5), `Zip` (75001), `Marke` (Dell), `Typo` (x) | None matched by header; Stock not storage; Zip not type | unit |
+| TC-95 | **changed** | `Stock` (3, 5), `Zip` (75001), `Marke` (Dell), `Typo` (x) | `Marke` → manufacturer (German for "brand"); `Stock`, `Zip`, `Typo` not matched by header; Stock not storage; Zip not type. *Changed: was "none matched by header"* | unit |
 | TC-96 | new | Header `Numéro de série` | Mapping header stays `Numéro de série`; folding is for matching only | unit |
 | TC-107 | new | Headerless `Dell,7HKQ2M3,16` / `Lenovo,PF3XA9B1,8` / `HP,5CG1234XYZ,32`, as CSV and as xlsx with numeric cells | Column C `ignore`, `unread` (bare-number); RAM empty; badge 1 | unit |
 | TC-108 | new | Header `Wert`: `14`, `15.6`, `13,3` | `ignore`, `unread` (bare-number) | unit |
@@ -136,6 +136,8 @@ Fixtures are synthetic bytes or grids built inline (D2), plus the three bundled 
 - Named gaps, not fixed this round: TC-67 (mixed encoding), TC-73 (UTF-16 without BOM), TC-74 (UTF-8 text saved
   as `.xlsx`), free-text French units (TC-106 is a snapshot), table splitting (TC-21 partly met), and the hidden flag
   for `.ods` (TC-118).
+- TC-22 (transposed layout, one asset per column) gives junk assets and no message, on this build and on `08dc624`.
+  Pre-existing; the first run's Pass was recorded on a `Label:` sheet. Tracked in ASSET-7.
 
 ---
 
