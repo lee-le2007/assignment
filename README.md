@@ -3,15 +3,15 @@
 Upload any spreadsheet of computer assets (.xlsx, .xls, .csv, .tsv, .ods) and get back a clean, reviewable
 inventory: asset type, manufacturer, model, serial, CPU, RAM, storage and screen size. It works whatever the
 layout: header on row 4, synonyms like "Make" / "S/N" / "HDD/SSD", specs crammed into one cell, extra tabs,
-footers, section rows.
+hidden sheets, footers, section rows, German or French headers, and CSVs saved as UTF-16 or windows-1252.
 
 **Live:** https://assets.nhutfessional.com
 
 ```bash
 npm ci
 npm run dev        # http://localhost:3000, then click a sample or drop your own files
-npm test           # 83 unit tests (extraction pipeline + upload ordering)
-npm run e2e        # 7 browser tests on the static build (first run: npx playwright install chromium)
+npm test           # 185 unit tests (extraction pipeline + upload ordering)
+npm run e2e        # 12 browser tests on the static build (first run: npx playwright install chromium)
 npm run build      # static site in out/
 python3 -m http.server 3000 -d out   # serve the build locally
 ```
@@ -32,6 +32,16 @@ static export served from S3 behind CloudFront ([docs/deploy.md](docs/deploy.md)
   not silently counted. Duplicate serials are flagged across sheets and files, as are missing serials and
   low-confidence fields. Skipped rows are listed with a reason (`summary row ("TOTAL")`, `repeated header row`,
   `section or note row ("London office")`).
+- **Nothing dropped silently.** A column that holds real values but isn't read is marked "not read" with the
+  reason, and the file shows a badge ("1 column not read — check the mapping"). Two cases trigger it: a second
+  column for a field that is already taken (two "Serial" columns, or a second table beside the first), and a
+  column of bare numbers (`16`, `14`, `512`) that could be RAM, storage or screen size. The app asks rather
+  than guesses.
+- **Hidden sheets** are read, and marked with a "hidden sheet" badge and a note, since they often hold old data.
+- **Other languages.** German and French headers (`Seriennummer`, `Numéro de série`, `Écran`), units (`8 Go`,
+  `1 To`, `14,0 Zoll`, `13 pouces`) and type words (`Portable`, `Serveur`, `Drucker`) are recognised. Accents
+  are folded for matching only; the header is shown as written.
+- **Status** (`Status`, `Lifecycle`, `Statut`, `Zustand`…) is kept as a field and exported.
 - **Fleet summary**: counts by type and manufacturer. **Export** to clean CSV or JSON.
 - **Failure paths** each say what happened:
   - wrong file type
@@ -56,10 +66,10 @@ All logic is pure TypeScript in `src/lib/extract/` (no React), so each stage is 
 
 | Stage | Key idea |
 |---|---|
-| `read-workbook.ts` | SheetJS → string grid. CSV is read as raw text, so dates aren't re-interpreted and leading zeros survive. Long numeric serials are kept out of scientific notation. Merged cells are spread across their range. |
+| `read-workbook.ts` | SheetJS → string grid. CSV is read as raw text, so dates aren't re-interpreted and leading zeros survive. Text encoding: a BOM decides (UTF-8, UTF-16 LE/BE); otherwise strict UTF-8, falling back to windows-1252. A workbook renamed `.csv` is recognised by its first bytes and read as a workbook. Long numeric serials are kept out of scientific notation. Merged cells are spread across their range. Hidden sheets are read and marked. |
 | `locate-table.ts` | A row is a header when ≥ 2 of its cells are known field names (with no digits, so data like "1TB SSD" can't count) and they make up at least half the row. A wide export also qualifies with ≥ 3 *exact* names, e.g. 20 Intune columns of which only Manufacturer / Model / Serial number matter. Matching here is exact or contains, never fuzzy, and cached per text, so a 5,000-row sheet takes milliseconds. Each header starts a table, and an identical repeated header continues the current one. No header found → the first all-text row above rows with digits, or headerless. A label/value layout is detected and reported instead of parsed. |
-| `field-dictionary.ts` | Per field: header synonyms (with exclusions: "Asset Tag" is never a serial, "Service Tag" is), a fuzzy match for typos ("Memroy"), and a content test (does this cell look like a CPU / RAM / serial…). |
-| `map-columns.ts` | score = 0.6 · header + 0.4 · content. With no header row, content alone. With an unrecognised header, content × 0.8, and only for spec fields. A header that clearly names a field beats a content-only guess at another one ("Total storage" holding `476 GB` is storage, not RAM). Greedy one-to-one assignment, best evidence first. |
+| `field-dictionary.ts` | Per field: header synonyms in English, German and French (with exclusions: "Asset Tag" is never a serial, "Service Tag" is; "State" is a region, not a status), a fuzzy match for typos ("Memroy"), and a content test (does this cell look like a CPU / RAM / serial…). Headers are lower-cased and accent-folded before matching. |
+| `map-columns.ts` | score = 0.6 · header + 0.4 · content. With no header row, content alone. With an unrecognised header, content × 0.8, and only for spec fields. A header that clearly names a field beats a content-only guess at another one ("Total storage" holding `476 GB` is storage, not RAM). Greedy one-to-one assignment, best evidence first. A column that loses its field to a better one, or that holds only bare numbers with no unit in the cell or header, is left as Ignore and marked "not read" with the reason. |
 | `parse-specs.ts` | Free text such as `"HP EliteBook 840 G8 / i5 / 16GB / 256GB SSD / 14in"` → brand, model (text up to the first separator or spec), CPU regexes (Intel / AMD / Apple / Xeon…), sizes and screen. **RAM vs storage**: a keyword (`RAM`, `SSD`…), a `TB` unit or an `N x` multiplier decides first. Of the unlabelled sizes, the first is RAM and the rest are storage. This is the order people write specs in, and it gets `R650 (2x Xeon, 512GB, 6x 3.84TB SSD)` right where a size cut-off would not. |
 | `normalise.ts` | Units from the cell or the header (`Mem (MB)`; size units win over "in" in `Storage (in TB)`). Range checks, thousands separators (`16,384`), module counts (`2 x 8GB`), placeholders (`N/A`, `-`, `TBC`). |
 | `vocabulary.ts` | Brands and aliases (HP ≠ HPE), product families (OptiPlex → Dell desktop, ProLiant → HPE server), type words. |
@@ -73,19 +83,64 @@ An explicit column always beats a value parsed out of free text, and parsed valu
 - **Deterministic heuristics, not an LLM, as the core.** Every guess has a score and a reason the user can see
   and correct. It runs offline and for free, the data stays private, and it can be tested. An LLM's failure mode
   is a plausible but wrong value; this app's is a visible low-confidence guess with a one-click fix.
-  An LLM fallback for low-confidence rows would slot in after `parseSpecs` (same `ParsedSpecs` shape). It is not
-  built.
+  An LLM is the next layer, not a replacement: see [Next: an opt-in AI layer](#next-an-opt-in-ai-layer).
+- **Flag, don't guess.** When the evidence is split (a column of bare `16`s, a second Serial column), the app
+  marks the column "not read" and asks, rather than picking one and hiding the other.
 - **Client-side only.** No upload endpoint to secure, and no data retention questions.
 - **SheetJS 0.20.3 from the vendor CDN**: the npm registry copy (0.18.5) has known advisories.
 - **Not built:**
   - Mapping memory per file layout.
   - A Web Worker for very large files. Sheets are capped at 20k rows, and the app says so when it cuts one.
-  - Transposed tables.
+  - Splitting two tables that sit side by side on one sheet. The right-hand one is marked "not read" instead.
+  - A password prompt for encrypted workbooks. Today they get a "could not be read… may be password-protected"
+    message.
   - Day/month disambiguation for dates (shown as written).
+
+## Known limitations
+
+These come from the test-case run against the current build (123 cases: 112 pass, 5 fail, 2 partial, 4 open).
+Each one is tracked; none is hidden.
+
+| Input | Today | Why not yet |
+|---|---|---|
+| Transposed sheet (one asset per column) | Junk assets, no message | Needs layout detection; its own ticket |
+| Headerless free-text description beside a serial | Read as CPU, not parsed as a description | Needs a "this column is prose" rule |
+| `1920x1080 14"` | Screen size empty | Resolution pattern hides the size |
+| Purchase date as an Excel day number (`44500`) | Shown as a number | Needs date detection per column |
+| Printer (`HP LaserJet M404`), VM (`VMware VM web01`) | Not recognised / left unclear | Vocabulary gap |
+| `Chromebook HP 14` | Model shown as "14" | Brand after the family name |
+| UTF-16 without a BOM; one bad byte in a UTF-8 file; UTF-8 text saved as `.xlsx` | Garbled text | Encoding guesses that need more than a BOM check |
+| Hidden sheet in `.ods` | Read, but no badge | SheetJS doesn't report it for `.ods` |
+| Headers in other languages (Vietnamese, Japanese, Spanish…) | Column left unmapped or marked "not read" | Dictionary covers English, German, French |
+
+Most of the last column is "a rule nobody has written yet", which is exactly where an AI layer pays off.
+
+## Next: an opt-in AI layer
+
+Rules first, AI for what's left. The rule pipeline stays the core and runs first, unchanged. An AI step only
+looks at what the rules already flag as uncertain:
+
+```
+file ──► rule pipeline ──► confident values ──────────────────────────────────► review table
+                      └──► "not read" columns, "needs review" rows
+                                   │  only if the user turns on "Ask AI"
+                                   ▼
+                       send the minimum: the header + ~5 sample values of that column
+                                   ▼
+                       suggestion: field + reason, labelled "AI" ──► user accepts or rejects
+```
+
+- **Off by default.** With it off, the app behaves exactly as it does now and every existing test still holds.
+- **Minimum data.** Never the whole file; the user sees what will be sent before it is sent.
+- **Suggest, don't decide.** A suggestion goes through the same mapping screen as a manual fix.
+- **No backend.** The user pastes their own API key, held in memory only, so the app stays a static site.
+- **Testable.** Unit tests stub the model's reply and check the suggest → accept → re-extract flow.
+
+It is planned, not built.
 
 ## Testing
 
-`npm test` runs 83 Vitest unit tests, covering:
+`npm test` runs 185 Vitest unit tests (plus one skipped in Node and covered in the browser), covering:
 - the two provided samples, end to end
 - `upload-requests.test.ts`: re-uploading a file while an older copy is still loading keeps the newer
   result, and removing a file discards anything still in flight for it
@@ -96,17 +151,29 @@ An explicit column always beats a value parsed out of free text, and parsed valu
   Service Tag, section rows, a repeated header, a total row, a leading-zero serial, a duplicate)
 - headerless, merged-header, key-value and no-table sheets
 - unit normalisation, free-text parsing, mapping overrides, export, and read errors
+- `read-workbook.test.ts`: UTF-8 with and without BOM, UTF-16 LE/BE, windows-1252, `sep=;`, workbooks renamed
+  `.csv`, BOM-only files, hidden and very hidden sheets
+- `local-languages.test.ts`: German and French headers, units and type words, accent folding
+- `unread-columns.test.ts` and `bare-numbers.test.ts`: when a column is marked "not read", and when it must not be
+- `status-field.test.ts`: status headers, "State" not taken as status, status in the export
 
 Key fixes were mutation-checked: each was reverted to confirm a test fails. Four tests that couldn't fail were
 found this way and rewritten, and one duplicated fix was removed.
 
-`npm run e2e` builds the static site and runs 7 Playwright tests in Chromium against it:
+`npm run e2e` builds the static site and runs 12 Playwright tests in Chromium against it:
 - all three samples load and the summary adds up (42 rows, 38 computers, 3 not computers, 1 unclear)
 - changing a column mapping re-extracts the table, and changing it back restores it
 - a file with no recognisable columns opens its mapping and can be fixed by hand
 - a PDF, a corrupt `.xlsx` and an empty CSV each get their own message, and earlier results stay
 - removing a file drops its assets; CSV export has a header and one row per asset
 - an uploaded file causes no request other than same-origin GETs (the app's own assets)
+- UTF-8, UTF-16 and windows-1252 CSVs show the same accented names
+- a second Serial column shows the "not read" badge until the user decides, and a re-upload counts it once
+- a hidden sheet is read and marked next to its name
+
+Beyond the automated tests, the requirements are kept as 123 numbered test cases (input → expected), each run
+recorded as pass / fail / partial / open with how it was proven. Fails are not edited into passes; they are
+listed under [Known limitations](#known-limitations).
 
 Each was seen failing: breaking the remap, remove, result-merge or export code, or posting the file to a
 server, turns the matching test red.
@@ -127,6 +194,14 @@ output at each gate:
 4. **Implementation.** Tests were seen failing before passing. Running the code against the samples surfaced
    real bugs that reading the code had missed: data rows mistaken for headers, and "8GB 256GB SSD" read as two
    disks.
+5. **A second round from the test results.** Running the full test-case list against the first build showed
+   what was still failing (garbled UTF-16 and windows-1252 text, a second table silently dropped, German and
+   French headers unmapped, bare `14` guessed as a screen size). The analysis was refreshed, the product
+   decisions (warn rather than guess; read hidden sheets but mark them) were mine, and the fixes went through
+   the same plan → tests-first → review loop.
+
+I decided the design, the trade-offs and every product question; the assistant wrote most of the code and
+tests under those rules, and I can walk through any part of it.
 
 The project rules the assistant worked under are in `CLAUDE.md` and `.claude/`.
 
