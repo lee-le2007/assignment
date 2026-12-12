@@ -12,7 +12,8 @@
 
 ## How work flows here
 
-Every ticket lives in `work/<KEY>/`. Skills hand artifacts to each other:
+Tickets come from Jira (project `ASSET`, read-only from `/investigate`); each one's working files live in
+`work/<KEY>/`. Skills hand artifacts to each other:
 
 | Step | Skill | Produces |
 |---|---|---|
