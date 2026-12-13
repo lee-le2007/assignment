@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { countUnread } from "@/lib/extract/map-columns";
+import { LOW_CONFIDENCE } from "@/lib/extract/quality";
 import type { FileResult } from "@/lib/extract/process-file";
 import type { ColumnRole, TableResult } from "@/lib/extract/types";
 import { MappingEditor } from "./MappingEditor";
@@ -18,7 +19,9 @@ function headerDescription(table: TableResult, rowOffset: number): string {
 }
 
 export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
-  const [openTable, setOpenTable] = useState<string | null>(null);
+  // What the user chose per table (shown or hidden). Without a choice, a table opens only when nothing was read.
+  const [openChoice, setOpenChoice] = useState<Record<string, boolean>>({});
+  const choose = (key: string, open: boolean) => setOpenChoice((current) => ({ ...current, [key]: open }));
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -54,10 +57,10 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
             const sheet = file.sheets.find((candidate) => candidate.name === table.sheetName);
             const unmapped = table.mapping.filter((entry) => entry.role === "ignore" && entry.header && !entry.unread).length;
             const unread = countUnread(table.mapping);
-            const weak = table.mapping.filter((entry) => entry.role !== "ignore" && entry.confidence < 0.6).length;
+            const weak = table.mapping.filter((entry) => entry.role !== "ignore" && entry.confidence < LOW_CONFIDENCE).length;
             const isEmpty = table.assets.length === 0;
             // A table we could not read opens its mapping straight away: that is the way to fix it.
-            const isOpen = openTable === table.key || (isEmpty && openTable === null);
+            const isOpen = openChoice[table.key] ?? isEmpty;
             return (
               <div key={table.key} className="rounded-lg border border-slate-200">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -93,7 +96,7 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    onClick={() => setOpenTable(isOpen ? null : table.key)}
+                    onClick={() => choose(table.key, !isOpen)}
                     className="rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:bg-slate-100"
                   >
                     {isOpen ? "Hide column mapping" : "Check column mapping"}
@@ -108,7 +111,11 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
                   <div className="border-t border-slate-200 px-3 py-3">
                     <MappingEditor
                       mapping={table.mapping}
-                      onChange={(column, role) => onRemap(file.fileName, table.key, column, role)}
+                      onChange={(column, role) => {
+                        // Keep the editor open while the user is fixing the table, even once assets appear.
+                        choose(table.key, true);
+                        onRemap(file.fileName, table.key, column, role);
+                      }}
                     />
                     {table.skippedRows.length > 0 && (
                       <details className="mt-3 text-xs text-slate-600">

@@ -30,6 +30,22 @@ describe("headerScore", () => {
     expect(headerScore("Asset ID", "serial")).toBe(0);
     expect(headerScore("Service Tag", "assetTag")).toBe(0);
   });
+
+  it("reads 'Asset Serial Number' as the serial, not the asset tag", () => {
+    const sheet = sheetOf([
+      ["Model", "Asset Serial Number"],
+      ["Latitude 5420", "AB12345"],
+    ]);
+    expect(headerScore("Asset Serial Number", "serial")).toBeGreaterThanOrEqual(0.85);
+    expect(rolesOf(mapColumns(sheet, onlyTable(sheet)))).toEqual({ Model: "model", "Asset Serial Number": "serial" });
+  });
+
+  it("does not read the type of a spec ('RAM Type', 'Disk Type') as the asset type", () => {
+    for (const header of ["RAM Type", "Memory type", "Disk Type", "Storage type", "Drive type", "CPU type"]) {
+      expect(headerScore(header, "assetType"), header).toBe(0);
+    }
+    expect(headerScore("Device Type", "assetType")).toBe(1);
+  });
 });
 
 describe("locateTables", () => {

@@ -45,6 +45,14 @@ Format: one entry per lesson. Add an entry when a finding recurs or an incident 
 - **Prefer:** dump the pipeline's output over every fixture first, fix, then freeze the behaviour in tests.
 - **Source:** ASSET-1
 
+## L7 — Spreading merged cells turns one label into many
+- **Tags:** parsing, heuristics, xlsx
+- **Severity:** high
+- **Avoid:** counting filled cells after merged ranges are spread: a section label merged across the row ("Paris
+  office" ×5) passed as a header row and started a new table, and a merged "Laptops" became an asset.
+- **Prefer:** judge a row by its distinct values; test heuristics with a merged .xlsx row, not only CSV.
+- **Source:** ASSET-1, pre-submission review
+
 <!-- Template:
 ## Lx — <one-line mistake>
 - **Tags:**

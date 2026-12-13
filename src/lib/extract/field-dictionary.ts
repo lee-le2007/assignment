@@ -44,6 +44,8 @@ export const FIELD_DEFINITIONS: Record<MappableRole, FieldDefinition> = {
     synonyms: ["type", "device type", "asset type", "category", "asset category", "class", "asset class", "kind",
       "equipment type", "form factor", "hardware type", "device category", "item type", "typ", "geratetyp", "geraetetyp",
       "categorie"],
+    // "RAM Type", "Disk Type": the type of a spec, not of the asset.
+    excludes: ["ram", "memory", "disk", "storage", "drive", "ssd", "hdd", "cpu", "processor"],
     content: (v) => (findTypeWord(v) && v.trim().split(/\s+/).length <= 3 ? 1 : 0),
   },
   manufacturer: {
@@ -63,7 +65,8 @@ export const FIELD_DEFINITIONS: Record<MappableRole, FieldDefinition> = {
     label: "Serial number",
     synonyms: ["serial", "serial no", "serial number", "s n", "sn", "serial num", "service tag", "svc tag",
       "serialnumber", "serial nr", "seriennummer", "numero de serie", "no de serie", "n de serie"],
-    excludes: ["asset", "inventory"],
+    excludes: ["asset tag", "asset id", "asset no", "asset number", "asset code", "inventory no", "inventory number",
+      "inventory id"],
     content: looksLikeSerial,
   },
   cpu: {
