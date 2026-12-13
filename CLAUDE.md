@@ -13,8 +13,9 @@
 
 ## How work flows here
 
-Tickets come from Jira (project `ASSET`, read-only from `/investigate`); each one's working files live in
-`work/<KEY>/`. Skills hand artifacts to each other:
+Tickets come from Jira (project `ASSET`). `/investigate` only reads them; `/plan` and `/self-review` write the test
+cases and run results to the ticket's `Test cases` subtask, each write shown as a draft and sent on the human's go-ahead.
+Each ticket's working files live in `work/<KEY>/`. Skills hand artifacts to each other:
 
 | Step | Skill | Produces |
 |---|---|---|
@@ -41,6 +42,7 @@ The local artifact is the source of truth. When a later step finds a gap, re-run
 | Install (clean) | `npm ci` |
 | Build (static export to `out/`) | `npm run build` |
 | Lint | `npm run lint` |
+| Typecheck | `npm run typecheck` |
 | Unit tests | `npm test` |
 | Browser tests (build + Playwright) | `npm run e2e` |
 | Dev server | `npm run dev` |
@@ -49,4 +51,4 @@ The local artifact is the source of truth. When a later step finds a gap, re-run
 
 ## Commits and PRs
 
-Conventional-commit subject line only, e.g. `fix(PROJ-123): handle empty invoice list`. No AI attribution trailers.
+Conventional-commit subject line only, e.g. `fix(ASSET-1): skip merged section rows`. No AI attribution trailers.

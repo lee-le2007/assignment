@@ -10,15 +10,16 @@ HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "env-guard.py")
 CASES = [
     # (command, expected exit code)
     ("ls -la", 0),
-    ("gcloud projects list --project=my-dev-project", 0),
-    ("gcloud logging read 'severity>=ERROR' --project=my-prod-project --limit=20", 0),
-    ("kubectl logs deploy/api --context=prod-cluster", 0),
-    ("gcloud functions describe api --project=my-prod-project", 2),
-    ("gcloud logging read x --project=my-prod-project && gcloud sql connect db --project=my-prod-project", 2),
-    ("gcloud logging read x --project=my-prod-project | grep error", 0),
-    ("gcloud logging read $(echo x) --project=my-staging-project", 2),
-    ("gcloud secrets versions access latest --secret=db --project=my-dev-project", 2),
+    ("scripts/deploy.sh dev --preflight", 0),
+    ("aws s3 sync out/ s3://assets-dev-example/", 2),
+    ("aws s3 rm s3://assets-example/index.html", 2),
+    ("aws logs tail cf-logs --log-stream-name-prefix s3://assets-example", 0),
+    ("aws logs tail cf-logs --log-stream-name-prefix s3://assets-example | grep 404", 0),
+    ("aws logs tail x --log-stream-name-prefix s3://assets-example && aws s3 rm s3://assets-example/a", 2),
+    ("aws logs tail $(echo x) --log-stream-name-prefix s3://assets-example", 2),
+    ("aws secretsmanager get-secret-value --secret-id db", 2),
     ("cat .env", 2),
+    ("cat .env.local", 2),
     ("printenv", 2),
 ]
 

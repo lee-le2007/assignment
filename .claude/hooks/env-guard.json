@@ -1,12 +1,9 @@
 {
-  "protected": ["my-staging-project", "my-prod-project", "prod-cluster"],
+  "protected": ["s3://assets-"],
   "log_read_patterns": [
-    "^\\s*gcloud\\s+logging\\s+(read|logs\\s+list)\\b",
-    "^\\s*kubectl\\s+logs\\b",
     "^\\s*aws\\s+logs\\s+(filter-log-events|get-log-events|tail)\\b"
   ],
   "always_blocked": [
-    "secrets\\s+versions\\s+access",
     "secretsmanager\\s+get-secret-value",
     "\\bcat\\s+[^|;&]*\\.env\\b",
     "\\bprintenv\\b"

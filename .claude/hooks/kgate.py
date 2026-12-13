@@ -17,7 +17,7 @@ CODE_EXTENSIONS = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".kt",
     ".swift", ".rb", ".php", ".cs", ".c", ".cc", ".cpp", ".h", ".sh", ".sql", ".vue", ".svelte",
 }
-EXEMPT_DIRS = {".claude", "work", "sessions", "knowledge", "node_modules", "dist", "build", ".git"}
+EXEMPT_DIRS = {".claude", "work", "knowledge", "node_modules", "dist", "build", ".git"}
 # Harness-generated prompts that arrive mid-task through UserPromptSubmit; they are not a new task.
 NOTIFICATION_PREFIXES = ("<task-notification>", "<side-sessions-event>", "<ci-monitor-event>")
 

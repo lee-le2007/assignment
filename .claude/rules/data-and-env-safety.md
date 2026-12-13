@@ -14,4 +14,5 @@ sent anywhere. That narrows the blueprint's rule to four points:
 - **D4** Exported CSV is untrusted output for spreadsheet apps: keep the formula-injection guard in `export.ts`.
 
 The blueprint's environment matrix, write sessions and promotion rules do not apply here; `/apply` runs `local` only.
-The `env-guard` hook stays on as a general guard: it blocks shell commands that read env files or print the environment.
+The `env-guard` hook blocks shell commands that read env files, secrets or the environment, and any direct command
+against the deployment buckets (`s3://assets-…`): deploys go through `scripts/deploy.sh` only.

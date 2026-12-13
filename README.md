@@ -10,8 +10,9 @@ hidden sheets, footers, section rows, German or French headers, and CSVs saved a
 ```bash
 npm ci
 npm run dev        # http://localhost:3000, then click a sample or drop your own files
-npm test           # 185 unit tests (extraction pipeline + upload ordering)
+npm test           # 190 unit tests (extraction pipeline + upload ordering)
 npm run e2e        # 12 browser tests on the static build (first run: npx playwright install chromium)
+npm run typecheck  # generates Next.js route types, then tsc
 npm run build      # static site in out/
 python3 -m http.server 3000 -d out   # serve the build locally
 ```
@@ -69,7 +70,7 @@ All logic is pure TypeScript in `src/lib/extract/` (no React), so each stage is 
 | `read-workbook.ts` | SheetJS → string grid. CSV is read as raw text, so dates aren't re-interpreted and leading zeros survive. Text encoding: a BOM decides (UTF-8, UTF-16 LE/BE); otherwise strict UTF-8, falling back to windows-1252. A workbook renamed `.csv` is recognised by its first bytes and read as a workbook. Long numeric serials are kept out of scientific notation. Merged cells are spread across their range. Hidden sheets are read and marked. |
 | `locate-table.ts` | A row is a header when ≥ 2 of its cells are known field names (with no digits, so data like "1TB SSD" can't count) and they make up at least half the row. A wide export also qualifies with ≥ 3 *exact* names, e.g. 20 Intune columns of which only Manufacturer / Model / Serial number matter. Matching here is exact or contains, never fuzzy, and cached per text, so a 5,000-row sheet takes milliseconds. Each header starts a table, and an identical repeated header continues the current one. No header found → the first all-text row above rows with digits, or headerless. A label/value layout is detected and reported instead of parsed. |
 | `field-dictionary.ts` | Per field: header synonyms in English, German and French (with exclusions: "Asset Tag" is never a serial, "Service Tag" is; "State" is a region, not a status), a fuzzy match for typos ("Memroy"), and a content test (does this cell look like a CPU / RAM / serial…). Headers are lower-cased and accent-folded before matching. |
-| `map-columns.ts` | score = 0.6 · header + 0.4 · content. With no header row, content alone. With an unrecognised header, content × 0.8, and only for spec fields. A header that clearly names a field beats a content-only guess at another one ("Total storage" holding `476 GB` is storage, not RAM). Greedy one-to-one assignment, best evidence first. A column that loses its field to a better one, or that holds only bare numbers with no unit in the cell or header, is left as Ignore and marked "not read" with the reason. |
+| `map-columns.ts` | score = 0.6 · header + 0.4 · content. With no header row, content alone. With an unrecognised header, content × 0.8, and only for the core asset fields (type, make, model, serial and specs). A header that clearly names a field beats a content-only guess at another one ("Total storage" holding `476 GB` is storage, not RAM). Greedy one-to-one assignment, best evidence first. A column that loses its field to a better one, or that holds only bare numbers with no unit in the cell or header, is left as Ignore and marked "not read" with the reason. |
 | `parse-specs.ts` | Free text such as `"HP EliteBook 840 G8 / i5 / 16GB / 256GB SSD / 14in"` → brand, model (text up to the first separator or spec), CPU regexes (Intel / AMD / Apple / Xeon…), sizes and screen. **RAM vs storage**: a keyword (`RAM`, `SSD`…), a `TB` unit or an `N x` multiplier decides first. Of the unlabelled sizes, the first is RAM and the rest are storage. This is the order people write specs in, and it gets `R650 (2x Xeon, 512GB, 6x 3.84TB SSD)` right where a size cut-off would not. |
 | `normalise.ts` | Units from the cell or the header (`Mem (MB)`; size units win over "in" in `Storage (in TB)`). Range checks, thousands separators (`16,384`), module counts (`2 x 8GB`), placeholders (`N/A`, `-`, `TBC`). |
 | `vocabulary.ts` | Brands and aliases (HP ≠ HPE), product families (OptiPlex → Dell desktop, ProLiant → HPE server), type words. |
@@ -140,7 +141,7 @@ It is planned, not built.
 
 ## Testing
 
-`npm test` runs 185 Vitest unit tests (plus one skipped in Node and covered in the browser), covering:
+`npm test` runs 190 Vitest unit tests (plus one skipped in Node and covered in the browser), covering:
 - the two provided samples, end to end
 - `upload-requests.test.ts`: re-uploading a file while an older copy is still loading keeps the newer
   result, and removing a file discards anything still in flight for it
@@ -149,7 +150,7 @@ It is planned, not built.
   "Intel Core i7…" without a computer brand, `1920x1080`, a dock mentioned next to "laptops"
 - `fixtures/unseen_layout.csv`, a deliberately awkward file (typo'd and unit-bearing headers, Asset ID next to
   Service Tag, section rows, a repeated header, a total row, a leading-zero serial, a duplicate)
-- headerless, merged-header, key-value and no-table sheets
+- headerless, merged-header, key-value and no-table sheets, and section labels merged across an .xlsx row
 - unit normalisation, free-text parsing, mapping overrides, export, and read errors
 - `read-workbook.test.ts`: UTF-8 with and without BOM, UTF-16 LE/BE, windows-1252, `sep=;`, workbooks renamed
   `.csv`, BOM-only files, hidden and very hidden sheets
@@ -187,10 +188,11 @@ output at each gate:
    (`work/ASSET-1/rca.md`).
 2. **Plan.** A spec with options considered and the chosen design (`work/ASSET-1/spec.md`), plus a validation
    plan mapping each requirement to a test (`work/ASSET-1/validation.md`).
-3. **Independent reviews.** Separate read-only reviewer agents challenged the analysis, the plan and the final
-   diff, and a QA agent re-ran the tests and mutated the code. Their findings and what was done about them are
-   recorded in `work/ASSET-1/` (e.g. reading units from headers, Asset Tag vs Service Tag, the RAM/storage
-   rule, wide exports, a 13-second freeze on 5,000 rows that is now milliseconds).
+3. **Independent reviews.** Separate read-only reviewer agents (no edit or write tools) checked the analysis and
+   challenged the plan and the final diff; a QA agent designed the test cases and re-ran them. Every fix was
+   mutation-checked: reverted to confirm a test fails. Findings and what was done about them are recorded in
+   `work/ASSET-1/` (e.g. reading units from headers, Asset Tag vs Service Tag, the RAM/storage rule, wide
+   exports, a 13-second freeze on 5,000 rows that is now milliseconds).
 4. **Implementation.** Tests were seen failing before passing. Running the code against the samples surfaced
    real bugs that reading the code had missed: data rows mistaken for headers, and "8GB 256GB SSD" read as two
    disks.
@@ -199,6 +201,19 @@ output at each gate:
    French headers unmapped, bare `14` guessed as a screen size). The analysis was refreshed, the product
    decisions (warn rather than guess; read hidden sheets but mark them) were mine, and the fixes went through
    the same plan → tests-first → review loop.
+6. **A pre-submission review.** A fresh reviewer read the whole codebase; running its findings on real input
+   confirmed three more bugs (a section label merged across an .xlsx row dropping the rows after it, "RAM Type"
+   read as the asset type, "Asset Serial Number" read as the asset tag) and a mapping panel that closed in the
+   middle of a fix. Each got a failing test first.
+
+Around that loop:
+- **Tickets and test cases** live in Jira: each requirement has numbered test cases (input → expected) in a
+  `Test cases` subtask, and every run is posted there as pass / fail / partial / open with how it was proven.
+  Nothing is written to Jira without my go-ahead on a draft.
+- **Two hooks** enforce rules the assistant could otherwise skip: no code edit before the team's lessons file has
+  been read in that turn, and no shell command that reads secrets or touches the deployment buckets directly.
+- **Deploys** (`/deploy`) go dev → uat → prod through one script with live checks, with my "go" for each
+  environment.
 
 I decided the design, the trade-offs and every product question; the assistant wrote most of the code and
 tests under those rules, and I can walk through any part of it.

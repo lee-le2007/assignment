@@ -1,3 +1,6 @@
+> **Note (English):** this is the generic AI-workflow framework this repo was set up from, written in Vietnamese.
+> The repo uses only part of it; what actually applies here is `CLAUDE.md` and `.claude/`.
+
 # AI-SDLC Blueprint — bộ khung dùng Claude Code cho cả vòng đời một ticket
 
 Bộ khung tổng quát để thử nghiệm một quy trình phát triển phần mềm có AI tham gia ở mọi bước:

@@ -53,3 +53,6 @@ Env, commit, the script's check lines, the browser check, anything skipped. Appl
 ## Rollback
 Check out the previous good commit and deploy it the same way (for uat/prod it must be on `origin/main`;
 otherwise use `git revert` and push).
+
+## Next step
+After dev passes its checks, promote the same commit: `/deploy uat`, then `/deploy prod`, each with its own "go".
