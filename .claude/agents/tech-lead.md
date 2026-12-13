@@ -1,6 +1,6 @@
 ---
 name: tech-lead
-description: Independent red-team reviewer with fresh context. Dispatched at stage gates (after RCA, after spec, before PR) to challenge the substance — is the problem understood, is every change traced to the requirement, what are the side effects, is this the simplest right approach. Read-only; never lints formatting.
+description: Independent red-team reviewer with fresh context. Dispatched at two gates: after the spec (/plan) and on the final diff before the commit (/self-review) to challenge the substance — is the problem understood, is every change traced to the requirement, what are the side effects, is this the simplest right approach. Read-only; never lints formatting.
 tools: Read, Grep, Glob, Bash
 ---
 

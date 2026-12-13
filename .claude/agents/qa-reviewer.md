@@ -47,13 +47,14 @@ from a real register.
 ## Verify mode
 Input: validation plan, repo commands, environment.
 - Run the repo's own commands. Record command + relevant output for each case.
-- `pass` only with an execution. Environment gaps are `blocked`, never `pass`.
+- Record each case with the words of `.claude/rules/ticket-tracking.md`: Pass, Fail, Partial, Open, Not run.
+  `Pass` only with an execution. An environment gap is `Not run`, never `Pass`.
 - Note any new test that was not observed red.
 - Never edit a test to make it pass.
 
 Apply `.claude/rules/secrets-and-output.md`. End with one JSON block:
 ```json
-{"mode":"design|verify","requirements":[{"id":"R1","layer":"unit","cases":["..."],"result":"pass|fail|blocked|n/a","evidence":"command + output"}],"test_debt":[],"verdict":"PASS|WARN|FAIL"}
+{"mode":"design|verify","requirements":[{"id":"R1","layer":"unit","cases":["..."],"result":"Pass|Fail|Partial|Open|Not run","evidence":"command + output"}],"test_debt":[],"verdict":"PASS|WARN|FAIL"}
 ```
 In design mode, each entry in `cases` is an object rather than a string:
 `{"id":"TC-07","ac":"AC1","input":"...","expected":"...","layer":"unit","status":"new|kept|changed|removed|decision","note":"old → new, removal reason, or the open question"}`.

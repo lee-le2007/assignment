@@ -171,7 +171,8 @@ function skipReason(row: string[], mapping: ColumnMapping[], header: string[]): 
   const usedColumns = mapping.filter((entry) => entry.role !== "ignore").map((entry) => entry.columnIndex);
   const usedFilled = usedColumns.filter((column) => row[column] && !isNullish(row[column])).length;
   if (usedFilled === 0) return "no mapped values";
-  if (filled.length === 1 && usedColumns.length >= 3) return `section or note row ("${filled[0]}")`;
+  // One value, possibly repeated across a merged range.
+  if (new Set(filled).size === 1 && usedColumns.length >= 3) return `section or note row ("${filled[0]}")`;
   return null;
 }
 

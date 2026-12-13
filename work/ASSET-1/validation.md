@@ -116,6 +116,16 @@ Fixtures are synthetic bytes or grids built inline (D2), plus the three bundled 
 | TC-122 | new | Headerless column `In use`, `Disposed`, `In repair` beside serials | Not mapped to status (header-only field); `no field matched` | unit |
 | TC-123 | new | TC-53 file exported as CSV and JSON | CSV has a `status` column with `Disposed`/`Stolen`; JSON has `"status"`; a status cell `=HYPERLINK(...)` is neutralised | unit |
 
+## Pre-submission review (found by a full code review on 13 Dec; each seen red before the fix)
+| ID | Status | Input | Expected | Layer |
+|---|---|---|---|---|
+| TC-124 | new | .xlsx: header `Model,Serial,RAM,CPU,Owner`, one data row, `Paris office` merged across the row, two more data rows | One table, 3 assets; the merged row is skipped as `section or note row ("Paris office")` | unit |
+| TC-125 | new | .xlsx: `Laptops` merged across the row right under the header, then two data rows | 2 assets; `Laptops` skipped as a section row, not an asset | unit |
+| TC-126 | new | Headers `RAM Type`, `Memory type`, `Disk Type`, `Storage type`, `Drive type`, `CPU type` | None is read as the asset type; `Device Type` still is | unit |
+| TC-127 | new | `Model,Asset Serial Number` / `Latitude 5420,AB12345` | `Asset Serial Number` → serial (not asset tag); `Asset Tag`, `Asset ID` still → asset tag | unit |
+| TC-128 | new | `Thing,Who,Where` CSV; map Thing → Model, then Who → Serial, then click Hide | Mapping stays open after the first fix (second dropdown still usable); Hide closes it | **e2e** |
+| TC-129 | new | Export a row whose sheet name starts with a tab and whose notes start with a carriage return, each followed by `=1+1` | Both cells are prefixed with `'` in the CSV | unit |
+
 ## AC10: performance and limits
 | ID | Status | Input | Expected | Layer |
 |---|---|---|---|---|

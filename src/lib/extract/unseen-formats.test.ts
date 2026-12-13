@@ -116,6 +116,43 @@ describe("free-text traps", () => {
   });
 });
 
+describe("merged section rows in a workbook", () => {
+  function withMergedRow(rows: string[][], mergedRow: number): ArrayBuffer {
+    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    sheet["!merges"] = [{ s: { r: mergedRow, c: 0 }, e: { r: mergedRow, c: rows[0].length - 1 } }];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Fleet");
+    return XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  }
+  const header = ["Model", "Serial", "RAM", "CPU", "Owner"];
+
+  it("skips a label merged across the table that names a field, instead of starting a new table", () => {
+    const data = withMergedRow([
+      header,
+      ["Latitude 5420", "AB12345", "16 GB", "i7-1185G7", "Ann"],
+      ["Paris office"],
+      ["EliteBook 840", "CD67890", "8 GB", "i5-1135G7", "Bob"],
+      ["ThinkPad T14", "EF11111", "16 GB", "i5-1145G7", "Cy"],
+    ], 2);
+    const { tables } = extractWorkbook("fleet.xlsx", readWorkbook(data, "fleet.xlsx"));
+    expect(tables).toHaveLength(1);
+    expect(tables[0].assets.map((asset) => asset.serial?.value)).toEqual(["AB12345", "CD67890", "EF11111"]);
+    expect(tables[0].skippedRows).toEqual([{ rowNumber: 3, reason: 'section or note row ("Paris office")' }]);
+  });
+
+  it("does not turn a merged label under the header into an asset", () => {
+    const data = withMergedRow([
+      header,
+      ["Laptops"],
+      ["Latitude 5420", "AB12345", "16 GB", "i7-1185G7", "Ann"],
+      ["EliteBook 840", "CD67890", "8 GB", "i5-1135G7", "Bob"],
+    ], 1);
+    const { tables } = extractWorkbook("fleet.xlsx", readWorkbook(data, "fleet.xlsx"));
+    expect(tables[0].assets.map((asset) => asset.serial?.value)).toEqual(["AB12345", "CD67890"]);
+    expect(tables[0].skippedRows).toEqual([{ rowNumber: 2, reason: 'section or note row ("Laptops")' }]);
+  });
+});
+
 describe("cell values", () => {
   it("reads RAM written as modules or with a memory type", () => {
     expect(parseRam("2 x 8GB")?.value).toBe(16);
@@ -138,5 +175,16 @@ describe("cell values", () => {
       extras: { notes: "-2+3+cmd|' /C calc'!A0" },
     };
     expect(toCsv([asset])).toContain(`'-2+3+cmd|' /C calc'!A0`);
+  });
+
+  it("neutralises a formula hidden behind a leading tab or carriage return (sheet names are not trimmed)", () => {
+    const asset: Asset = {
+      id: "x", fileName: "f", sheetName: "\t=1+1", rowNumber: 2, assetType: null, manufacturer: null, model: null,
+      serial: null, cpu: null, ramGb: null, storage: null, screenInches: null, isComputer: null, warnings: [],
+      extras: { notes: "\r=1+1" },
+    };
+    const row = toCsv([asset]).split("\n")[1];
+    expect(row).toContain("'\t=1+1");
+    expect(row).toContain(`"'\r=1+1"`);
   });
 });

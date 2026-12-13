@@ -42,6 +42,9 @@ becomes a class; drop a class that never fires.
 
 Each finding: `file:line — mechanism — consequence — fix`.
 
+Then dispatch `tech-lead` with the diff (not your conclusions) for an independent read. Verify each of its findings
+by running the code before acting on it (`agents-safety.md`, A3).
+
 ## Step 4 — Review-feedback rounds
 Read every open reviewer finding first. Fix the valid ones; reject invalid ones with a specific reason
 (file:line, invariant). Never make a no-op edit to placate a finding.
@@ -59,4 +62,5 @@ Read every open reviewer finding first. Fix the valid ones; reject invalid ones 
 ```
 
 ## Next step
-Commit with the blocks above recorded in `work/<KEY>/apply-result.md`. To publish the committed build → `/deploy`.
+Record the blocks above in `work/<KEY>/apply-result.md`, commit, and paste them into the PR description when the
+PR is opened. To publish the committed build → `/deploy`.

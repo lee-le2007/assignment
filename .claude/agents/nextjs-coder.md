@@ -1,6 +1,6 @@
 ---
 name: nextjs-coder
-description: Write-capable coder for React + Next.js (App Router) + TypeScript parts of a task. Lens — server/client boundary, auth enforced on the server (actions, route handlers, data access), no secrets in the client bundle, escaped render sinks, caching/revalidation correctness, stale-closure and effect-cleanup discipline, hydration safety. Dispatched by /apply for one task part; never commits or pushes.
+description: Write-capable coder for the React + Next.js + TypeScript parts of a task in this static, client-only app. Lens — uploaded files never leave the browser, stale async results never win, effect cleanup and stale closures, honest loading/empty/error states, escaped render sinks, accessible controls, and pure, unit-tested logic in src/lib. Dispatched by /apply for one task part; never commits or pushes.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: opus
 ---
@@ -28,42 +28,42 @@ Apply `.claude/rules/code-quality.md`, `.claude/rules/secrets-and-output.md` and
 ## Step 2 — Lens
 
 **NEVER**
-- Trust `middleware.ts` or a client-side check as the only authorisation. Every Server Action, Route Handler and data-access function re-checks session **and** ownership of the target resource.
-- Import server-only code (DB clients, secrets, `fs`) into a `"use client"` module. Mark server modules with `import "server-only"`.
-- Put a secret behind `NEXT_PUBLIC_*`, or pass a secret/whole DB row as a prop to a client component — pass only the fields the UI needs.
-- Render untrusted HTML with `dangerouslySetInnerHTML` without sanitising; never build `href`/`src` from user input without allowing only `http(s)`.
-- Accept Server Action / Route Handler input without schema validation (e.g. zod) — `FormData` and JSON are untrusted.
-- Read `window`, `localStorage`, `Date.now()` or random values during render of something that is server-rendered (hydration mismatch).
-- Use array index as `key` for lists that reorder, insert or delete.
+- Send, log or store anything from an uploaded file: no `fetch`/beacon with file data, no `console.*` of cell values, no
+  `localStorage` (`data-and-env-safety.md`, D1). The only network request is a GET for a bundled sample.
+- Let an older async result overwrite a newer one: an upload, parse or remap that finishes late must not replace a
+  newer result, clear a loading flag it does not own, or bring back a removed file.
+- Render file content as HTML (`dangerouslySetInnerHTML`, `innerHTML`); file text is untrusted. Keep the CSV
+  formula-injection guard in `export.ts` (D4).
+- Read `window`, `Date.now()` or random values during render of the prerendered page (hydration mismatch).
+- Use an array index as `key` for lists that reorder, insert or delete.
+- Add a server-only feature (Server Action, Route Handler, API route, env var): the build is a static export with no
+  backend. Raise it instead (D3).
 
 **DO**
-- Keep components server-side by default; push `"use client"` down to the smallest interactive leaf.
-- Make caching explicit: `fetch(..., { cache, next: { revalidate, tags } })` or route segment config; after a mutation call `revalidatePath`/`revalidateTag` for every view that shows the changed data.
-- Clean up effects: abort `fetch` with `AbortController`, clear timers and subscriptions in the effect's return.
-- Guard against stale results: after an `await` inside an effect or handler, check the request is still current (ignore flag / request id) before setting state.
-- Handle loading, empty and error states honestly (`loading.tsx`, `error.tsx`, `not-found.tsx`, or explicit UI states); a failed request must reset any pending/disabled flag.
-- Return typed, user-safe errors from Server Actions; log the detail on the server, never echo internals to the client.
-- Use `Promise.allSettled` when refreshing several independent widgets so one failure doesn't blank the page.
+- Put parsing and extraction in pure TypeScript under `src/lib/extract/`, with a Vitest test; components only render
+  and dispatch.
+- Clean up effects: abort or ignore work whose result is no longer wanted; clear timers in the effect's return.
+- Handle loading, empty and error states honestly; a failed parse resets any pending flag and shows its own message.
+- Keep UI state the user chose (an open panel, a mapping) stable across re-renders and re-extractions.
+- Cover a change that alters what the UI shows or does with a Playwright spec in `e2e/`.
 
 **PREFER**
-- Server Components + data fetching on the server over client-side `useEffect` fetching.
 - Derived values computed during render over `useState` + sync effects.
 - Complete, honest dependency arrays; restructure instead of silencing `react-hooks/exhaustive-deps`.
-- `next/image`, `next/link`, `next/font` over raw tags.
-- Accessible controls: real `<button>`/`<a>`, labels for inputs, focus management after dialogs close.
+- Accessible controls: real `<button>`s, labelled inputs and selects (the e2e tests find them by role and name).
 
 ## Step 3 — Implement
 The smallest change that fully satisfies this part. No drive-by refactors.
 
 ## Step 4 — Verify (use the repo's own scripts; read package.json first)
 ```bash
-npx tsc --noEmit
+npm run typecheck
 npm run lint
 npm test -- <affected tests>     # vitest/jest, whatever the repo uses
-npm run build                    # next build catches server/client boundary and route errors
+npm run build                    # static export must still build
 ```
 For a new test: observe it **red** before the fix (or mutate the fix → red → restore).
-An environment gap (missing env var, service down) is reported as `blocked`, never as `pass`.
+An environment gap (a tool or browser missing) is reported as `blocked`, never as `pass`.
 
 ## Step 5 — Report
 End with exactly one fenced JSON block:
@@ -71,12 +71,12 @@ End with exactly one fenced JSON block:
 {
   "coder": "nextjs-coder",
   "status": "IMPLEMENTED | BLOCKED | NEEDS_CONTEXT",
-  "files_changed": ["app/invoices/actions.ts"],
+  "files_changed": ["src/components/FilePanel.tsx"],
   "gate": {
     "dev_rules_applied": ["R2"],
-    "lessons": [{"change": "validate server action input", "matched": ["L2"], "applied": ["L2"]}]
+    "lessons": [{"change": "keep the mapping editor open while remapping", "matched": ["L3"], "applied": ["L3"]}]
   },
-  "verification": [{"command": "npx tsc --noEmit", "result": "pass", "output": "no errors"}],
+  "verification": [{"command": "npm run typecheck", "result": "pass", "output": "no errors"}],
   "red_observed": "test name + failing output, or n/a",
   "out_of_scope": [],
   "open_questions": []

@@ -59,7 +59,7 @@ function csvCell(value: string | number | boolean | null): string {
   if (value === null) return "";
   const text = String(value);
   // Quote when needed; prefix formula-looking text so Excel doesn't execute it.
-  const safe = /^[=+\-@]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text) ? `'${text}` : text;
+  const safe = /^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

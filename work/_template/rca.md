@@ -1,6 +1,6 @@
 # RCA: {KEY} — {title}
 
-**Currency:** CURRENT · **Env investigated:** dev · **Last updated:** {date}
+**Currency:** CURRENT · **Env investigated:** local · **Last updated:** {date}
 
 ## Sources investigated
 ## Executive summary

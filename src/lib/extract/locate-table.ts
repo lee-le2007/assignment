@@ -43,6 +43,8 @@ const MIN_EXACT_HITS_ANY_RATIO = 3;
 
 function isHeaderRow(row: string[], cache: Map<string, HeaderMatch>): boolean {
   const filled = filledCount(row);
+  // A label merged across the row repeats in every cell ("Paris office" ×5); that is one label, not a header.
+  if (new Set(row.filter((cell) => cell !== "")).size < 2) return false;
   const matches = row.map((cell) => matchHeaderCell(cell, cache));
   const hits = matches.filter(Boolean).length;
   const exact = matches.filter((match) => match === "exact").length;

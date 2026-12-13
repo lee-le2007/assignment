@@ -18,6 +18,9 @@ The org's memory of past mistakes is an **input** to the change, not a review af
 ## Report line (in the done-summary)
 `gate: rules [R2, R5] applied · lessons searched for "<change 1>" (3 hits: L4 applied, L7 n/a), "<change 2>" (0 hits)`
 
+## Next step
+Make the edit (`/apply` step 4b, or a coder's step 2). Re-run the gate for each review round.
+
 ## Skip list
 Typo-only, comment-only, whitespace, non-executable docs/config.
 

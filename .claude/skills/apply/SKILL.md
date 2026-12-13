@@ -26,7 +26,7 @@ by its **description** (not by file extension alone):
 
 | Part | Coder |
 |---|---|
-| React / Next.js UI, Server Actions, Route Handlers | `nextjs-coder` |
+| React / Next.js UI and the TypeScript pipeline in `src/lib` | `nextjs-coder` |
 | anything with no matching coder | do it yourself (4b) |
 
 Dispatch one subagent per part with: the part's task, `taskKind` (feature / bugfix / hotfix / review-round),

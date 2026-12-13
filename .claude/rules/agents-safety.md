@@ -1,7 +1,8 @@
 # Subagent Safety
 
 - **A1** Every dispatch prompt cites `secrets-and-output.md` and `data-and-env-safety.md`; code-writing dispatches also cite `code-quality.md`.
-- **A2** Subagents are read-only by default — enforced by a tool whitelist in the agent file, not just by prompt.
+- **A2** Subagents are read-only by default. The tool whitelist in each agent file leaves out Edit and Write; `Bash` stays
+  so they can run tests, so read-only shell use is held by the prompt, not the whitelist.
   Verification uses the `checker` agent, never a general-purpose agent.
 - **A3** A positive verdict is a hypothesis: re-read the file, re-run the check, before acting on it.
 - **A4** Subagents end with a fenced JSON block (schema below). Prose without JSON = dispatch failed.

@@ -93,8 +93,18 @@ test("a file with no recognisable columns opens its mapping and can be fixed by 
 
   await panel.getByRole("combobox", { name: "Field for column Thing" }).selectOption("model");
   await expect(summaryValue(page, "Rows extracted")).toHaveText("1");
-  await expect(page.getByRole("cell", { name: "Widget 3000" })).toBeVisible();
+  const assetTable = page.getByRole("region", { name: "Extracted assets" });
+  await expect(assetTable.getByRole("cell", { name: "Widget 3000" })).toBeVisible();
   await expect(summaryValue(page, "Need a second look")).toHaveText("1");
+
+  // The editor stays open while the user keeps fixing the table, and Hide closes it.
+  const whoField = panel.getByRole("combobox", { name: "Field for column Who" });
+  await expect(whoField).toBeVisible();
+  await whoField.selectOption("serial");
+  await expect(assetTable.getByRole("cell", { name: "Sam" })).toBeVisible();
+  await panel.getByRole("button", { name: "Hide column mapping" }).click();
+  await expect(whoField).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Check column mapping" })).toBeVisible();
 });
 
 test("bad files each get their own message and earlier results stay", async ({ page }) => {
