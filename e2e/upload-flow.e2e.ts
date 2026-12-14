@@ -251,3 +251,40 @@ test("a hidden sheet is read and marked next to its name", async ({ page }) => {
   await expect(assetTable.getByRole("cell", { name: "OL000002", exact: true })).toHaveCount(1);
   await expect(summaryValue(page, "Rows extracted")).toHaveText("2");
 });
+
+function largeCsv(count: number): Buffer {
+  const lines = ["Model,Serial Number,RAM"];
+  for (let i = 1; i <= count; i++) lines.push(`Latitude 5440,BIG${String(i).padStart(5, "0")},16 GB`);
+  return Buffer.from(lines.join("\n"));
+}
+
+test("a large sheet renders only the rows in view, and every row can still be reached", async ({ page }) => {
+  await upload(page, [{ name: "large.csv", mimeType: "text/csv", buffer: largeCsv(5000) }]);
+  await expect(summaryValue(page, "Rows extracted")).toHaveText("5000");
+
+  const assetTable = page.getByRole("region", { name: "Extracted assets" });
+  const rows = assetTable.locator("tbody tr");
+  await expect(assetTable.getByRole("cell", { name: "BIG00001", exact: true })).toBeVisible();
+  expect(await rows.count()).toBeLessThan(200);
+  await expect(assetTable.getByRole("cell", { name: "BIG05000", exact: true })).toHaveCount(0);
+
+  const scroller = assetTable.getByRole("region", { name: "Asset rows" });
+  await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect(assetTable.getByRole("cell", { name: "BIG05000", exact: true })).toBeVisible();
+  expect(await rows.count()).toBeLessThan(200);
+});
+
+test("searching finds a row by serial without scrolling, and clearing the search brings every row back", async ({ page }) => {
+  await upload(page, [{ name: "large.csv", mimeType: "text/csv", buffer: largeCsv(5000) }]);
+  const assetTable = page.getByRole("region", { name: "Extracted assets" });
+  const search = assetTable.getByRole("searchbox", { name: "Search assets" });
+
+  await search.fill("big04321");
+  await expect(assetTable.getByRole("cell", { name: "BIG04321", exact: true })).toBeVisible();
+  await expect(assetTable.locator("tbody tr")).toHaveCount(1);
+  await expect(assetTable.getByRole("tab", { name: /^All/ })).toContainText("1");
+
+  await search.fill("");
+  await expect(assetTable.getByRole("tab", { name: /^All/ })).toContainText("5000");
+  await expect(assetTable.getByRole("cell", { name: "BIG00001", exact: true })).toBeVisible();
+});
