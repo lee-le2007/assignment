@@ -11,7 +11,7 @@ hidden sheets, footers, section rows, German or French headers, and CSVs saved a
 npm ci
 npm run dev        # http://localhost:3000, then click a sample or drop your own files
 npm test           # 190 unit tests (extraction pipeline + upload ordering)
-npm run e2e        # 12 browser tests on the static build (first run: npx playwright install chromium)
+npm run e2e        # 14 browser tests on the static build (first run: npx playwright install chromium)
 npm run typecheck  # generates Next.js route types, then tsc
 npm run build      # static site in out/
 python3 -m http.server 3000 -d out   # serve the build locally
@@ -88,6 +88,10 @@ An explicit column always beats a value parsed out of free text, and parsed valu
 - **Flag, don't guess.** When the evidence is split (a column of bare `16`s, a second Serial column), the app
   marks the column "not read" and asks, rather than picking one and hiding the other.
 - **Client-side only.** No upload endpoint to secure, and no data retention questions.
+- **Large tables render only the rows in view.** Above 200 rows the table draws the rows on screen plus a few
+  either side (`@tanstack/react-virtual`); smaller tables are drawn whole so the browser's find still works.
+  A search box (model, serial, CPU, manufacturer, type, sheet) covers find for large tables. On a 20,000-row CSV
+  this took switching a filter from ~1.2 s to ~5 ms and the page from ~320,000 elements to under 1,000.
 - **SheetJS 0.20.3 from the vendor CDN**: the npm registry copy (0.18.5) has known advisories.
 - **Not built:**
   - Mapping memory per file layout.
@@ -161,7 +165,7 @@ It is planned, not built.
 Key fixes were mutation-checked: each was reverted to confirm a test fails. Four tests that couldn't fail were
 found this way and rewritten, and one duplicated fix was removed.
 
-`npm run e2e` builds the static site and runs 12 Playwright tests in Chromium against it:
+`npm run e2e` builds the static site and runs 14 Playwright tests in Chromium against it:
 - all three samples load and the summary adds up (42 rows, 38 computers, 3 not computers, 1 unclear)
 - changing a column mapping re-extracts the table, and changing it back restores it
 - a file with no recognisable columns opens its mapping and can be fixed by hand
@@ -171,6 +175,7 @@ found this way and rewritten, and one duplicated fix was removed.
 - UTF-8, UTF-16 and windows-1252 CSVs show the same accented names
 - a second Serial column shows the "not read" badge until the user decides, and a re-upload counts it once
 - a hidden sheet is read and marked next to its name
+- a 5,000-row file renders only the rows in view, every row can still be scrolled to, and search finds a row by serial
 
 Beyond the automated tests, the requirements are kept as 123 numbered test cases (input → expected), each run
 recorded as pass / fail / partial / open with how it was proven. Fails are not edited into passes; they are
