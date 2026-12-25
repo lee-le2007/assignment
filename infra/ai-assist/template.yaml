@@ -1,0 +1,104 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  AI column suggestions for the dev site only: an HTTP API with a throttle, one Lambda that calls the OpenAI API with a
+  key kept in Secrets Manager, and a DynamoDB counter that caps calls per UTC day.
+  Build the code first: npm run build:lambda
+
+Parameters:
+  DailyCap:
+    Type: Number
+    Default: 200
+    MinValue: 1
+    Description: Model calls allowed per UTC day, across all users.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 20
+    Description: Account-wide monthly cost alert (the account has other workloads; set it above their usual spend).
+  AlertEmail:
+    Type: String
+    Description: Where the budget alert goes. Passed at deploy time, never committed.
+
+Resources:
+  CounterTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 1
+        ThrottlingBurstLimit: 5
+
+  # Created with a random placeholder; the real key is put in by hand (docs/deploy.md) and never enters the repo.
+  OpenAiKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: OpenAI API key for the dev AI column suggestions
+      GenerateSecretString:
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  SuggestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../services/suggest-mapping/dist
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 29
+      Environment:
+        Variables:
+          COUNTER_TABLE: !Ref CounterTable
+          DAILY_CAP: !Ref DailyCap
+          OPENAI_SECRET_ARN: !Ref OpenAiKey
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt CounterTable.Arn
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref OpenAiKey
+      Events:
+        Suggest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/suggest-mapping
+            # ANY, so a wrong method reaches the handler's 405 instead of API Gateway's 404 (shown as /404.html).
+            Method: ANY
+
+  SuggestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${SuggestFunction}
+      RetentionInDays: 14
+
+  CostAlert:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref AlertEmail }
+
+Outputs:
+  ApiDomain:
+    Description: Origin domain for the dev distribution's /api/* behaviour.
+    Value: !Sub ${Api}.execute-api.${AWS::Region}.amazonaws.com
+  OpenAiKeySecretArn:
+    Description: Secret to put the OpenAI API key in (docs/deploy.md).
+    Value: !Ref OpenAiKey

@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "e2e": "next build && playwright test"
+    "e2e": "NEXT_PUBLIC_AI_ASSIST=on next build && playwright test",
+    "build:lambda": "node services/suggest-mapping/build.mjs",
+    "e2e:prod": "NEXT_PUBLIC_AI_ASSIST=off next build && playwright test e2e/upload-flow.e2e.ts"
   },
   "dependencies": {
     "@tanstack/react-virtual": "3.14.32",
@@ -19,13 +21,17 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "3.1197.0",
+    "@aws-sdk/client-secrets-manager": "3.1197.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "openai": "7.82.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

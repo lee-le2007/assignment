@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated Lambda bundle (npm run build:lambda).
+    "services/*/dist/**",
   ]),
 ]);
 

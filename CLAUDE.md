@@ -33,7 +33,8 @@ The local artifact is the source of truth. When a later step finds a gap, re-run
   entries of `knowledge/lessons.md` before the first edit of a task. A hook blocks code edits until
   `knowledge/lessons.md` has been read in the current turn.
 - **Run the code**: typecheck, lint and the affected tests via the repo's real commands. Reading a diff is not verification.
-- **Files stay in the browser** (`data-and-env-safety.md`): nothing a user uploads is sent, logged or stored.
+- **Files stay in the browser** (`data-and-env-safety.md`): nothing a user uploads is sent, logged or stored, except
+  the dev-only AI preview the user confirms (D1).
 
 ## Repo commands
 
@@ -44,7 +45,8 @@ The local artifact is the source of truth. When a later step finds a gap, re-run
 | Lint | `npm run lint` |
 | Typecheck | `npm run typecheck` |
 | Unit tests | `npm test` |
-| Browser tests (build + Playwright) | `npm run e2e` |
+| Browser tests (build + Playwright) | `npm run e2e` (AI on, as dev) · `npm run e2e:prod` (AI off, as uat/prod) |
+| Lambda bundle (AI suggestions) | `npm run build:lambda` |
 | Dev server | `npm run dev` |
 | Serve the build | `python3 -m http.server 3000 -d out` |
 | Deploy | `scripts/deploy.sh <dev\|uat\|prod> [--preflight]` via `/deploy` (`docs/deploy.md`) |

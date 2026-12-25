@@ -63,7 +63,12 @@ echo "target:   s3://$BUCKET  ·  CloudFront $DIST  ·  account $ACCOUNT"
 npm run lint
 npm test
 rm -rf out
-npm run build
+# AI suggestions are dev-only. "off" (not just unset) lets the build drop the AI code entirely.
+if [ "$ENV_NAME" = dev ]; then AI_FLAG=on; else AI_FLAG=off; fi
+NEXT_PUBLIC_AI_ASSIST="$AI_FLAG" npm run build
+if [ "$AI_FLAG" = off ] && grep -rqF "/api/suggest-mapping" out; then
+  fail "the $ENV_NAME build contains the AI code; it must be built with NEXT_PUBLIC_AI_ASSIST=off"
+fi
 echo "$SHA" > out/version.txt
 echo "files:    $(find out -type f | wc -l | tr -d ' ')"
 

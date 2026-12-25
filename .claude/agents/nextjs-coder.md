@@ -29,7 +29,8 @@ Apply `.claude/rules/code-quality.md`, `.claude/rules/secrets-and-output.md` and
 
 **NEVER**
 - Send, log or store anything from an uploaded file: no `fetch`/beacon with file data, no `console.*` of cell values, no
-  `localStorage` (`data-and-env-safety.md`, D1). The only network request is a GET for a bundled sample.
+  `localStorage` (`data-and-env-safety.md`, D1). The only network requests are a GET for a bundled sample and the
+  user-confirmed AI request in `src/lib/ai/client.ts`.
 - Let an older async result overwrite a newer one: an upload, parse or remap that finishes late must not replace a
   newer result, clear a loading flag it does not own, or bring back a removed file.
 - Render file content as HTML (`dangerouslySetInnerHTML`, `innerHTML`); file text is untrusted. Keep the CSV

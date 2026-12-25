@@ -10,14 +10,16 @@ hidden sheets, footers, section rows, German or French headers, and CSVs saved a
 ```bash
 npm ci
 npm run dev        # http://localhost:3000, then click a sample or drop your own files
-npm test           # 190 unit tests (extraction pipeline + upload ordering)
-npm run e2e        # 14 browser tests on the static build (first run: npx playwright install chromium)
+npm test           # 238 unit tests (extraction pipeline, upload ordering, AI request and Lambda)
+npm run e2e        # 20 browser tests on the dev (AI on) build (first run: npx playwright install chromium)
+npm run e2e:prod   # the 14 core browser tests on the uat/prod (AI off) build
 npm run typecheck  # generates Next.js route types, then tsc
 npm run build      # static site in out/
 python3 -m http.server 3000 -d out   # serve the build locally
 ```
 
-Node 22+. Nothing leaves the browser: parsing runs client-side, with no backend and no API keys. The build is a
+Node 22+. Parsing runs client-side and nothing leaves the browser; the only exception is the opt-in AI suggestions on
+the dev site ([below](#ai-suggestions-dev-site-only)). The build is a
 static export served from S3 behind CloudFront ([docs/deploy.md](docs/deploy.md)).
 
 ## What you get
@@ -84,10 +86,11 @@ An explicit column always beats a value parsed out of free text, and parsed valu
 - **Deterministic heuristics, not an LLM, as the core.** Every guess has a score and a reason the user can see
   and correct. It runs offline and for free, the data stays private, and it can be tested. An LLM's failure mode
   is a plausible but wrong value; this app's is a visible low-confidence guess with a one-click fix.
-  An LLM is the next layer, not a replacement: see [Next: an opt-in AI layer](#next-an-opt-in-ai-layer).
+  An LLM is the next layer, not a replacement: see [AI suggestions](#ai-suggestions-dev-site-only).
 - **Flag, don't guess.** When the evidence is split (a column of bare `16`s, a second Serial column), the app
   marks the column "not read" and asks, rather than picking one and hiding the other.
-- **Client-side only.** No upload endpoint to secure, and no data retention questions.
+- **Client-side only in production.** No upload endpoint to secure, and no data retention questions. The AI
+  endpoint exists for the dev site only.
 - **Large tables render only the rows in view.** Above 200 rows the table draws the rows on screen plus a few
   either side (`@tanstack/react-virtual`); smaller tables are drawn whole so the browser's find still works.
   A search box (model, serial, CPU, manufacturer, type, sheet) covers find for large tables. On a 20,000-row CSV
@@ -120,7 +123,7 @@ Each one is tracked; none is hidden.
 
 Most of the last column is "a rule nobody has written yet", which is exactly where an AI layer pays off.
 
-## Next: an opt-in AI layer
+## AI suggestions (dev site only)
 
 Rules first, AI for what's left. The rule pipeline stays the core and runs first, unchanged. An AI step only
 looks at what the rules already flag as uncertain:
@@ -128,7 +131,7 @@ looks at what the rules already flag as uncertain:
 ```
 file ──► rule pipeline ──► confident values ──────────────────────────────────► review table
                       └──► "not read" columns, "needs review" rows
-                                   │  only if the user turns on "Ask AI"
+                                   │  only if the user presses "Ask AI" and confirms the preview
                                    ▼
                        send the minimum: the header + ~5 sample values of that column
                                    ▼
@@ -138,14 +141,19 @@ file ──► rule pipeline ──► confident values ────────
 - **Off by default.** With it off, the app behaves exactly as it does now and every existing test still holds.
 - **Minimum data.** Never the whole file; the user sees what will be sent before it is sent.
 - **Suggest, don't decide.** A suggestion goes through the same mapping screen as a manual fix.
-- **No backend.** The user pastes their own API key, held in memory only, so the app stays a static site.
-- **Testable.** Unit tests stub the model's reply and check the suggest → accept → re-extract flow.
-
-It is planned, not built.
+- **Never sent:** columns mapped to serial, hostname, asset tag or assigned-to, or holding a second serial column.
+- **No API key anywhere.** `POST /api/suggest-mapping` goes through the dev CloudFront distribution to API Gateway
+  (1 request/s, burst 5) and a Lambda that calls the OpenAI API with a key kept in AWS Secrets Manager. A DynamoDB
+  counter caps calls at 200 per UTC day; the Lambda logs counts and outcomes, never cell text. Code:
+  `src/lib/ai/`, `src/components/AiSuggest.tsx`, `services/suggest-mapping/`, `infra/ai-assist/template.yaml`.
+- **Dev only, by build.** `scripts/deploy.sh` builds dev with `NEXT_PUBLIC_AI_ASSIST=on` and uat/prod with `off`,
+  which drops the AI code from the bundle; the uat/prod deploy fails if it is still there.
+- **Testable.** Unit tests cover what may be sent and how replies are checked; browser tests stub the endpoint and
+  check preview → send → accept / reject, errors and a reply that arrives after the mapping changed.
 
 ## Testing
 
-`npm test` runs 190 Vitest unit tests (plus one skipped in Node and covered in the browser), covering:
+`npm test` runs 238 Vitest unit tests (plus one skipped in Node and covered in the browser), covering:
 - the two provided samples, end to end
 - `upload-requests.test.ts`: re-uploading a file while an older copy is still loading keeps the newer
   result, and removing a file discards anything still in flight for it
@@ -225,4 +233,4 @@ tests under those rules, and I can walk through any part of it.
 
 The project rules the assistant worked under are in `CLAUDE.md` and `.claude/`.
 
-The app itself uses no AI at runtime.
+In production the app uses no AI at runtime; the dev site has the opt-in suggestions above.

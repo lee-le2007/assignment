@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AI_ASSIST_ENABLED } from "@/lib/ai/suggest-mapping";
 import { ACCEPTED_EXTENSIONS } from "@/lib/extract/read-workbook";
 
 const SAMPLES = ["sample_assets_1.xlsx", "sample_assets_2.csv", "unseen_layout.csv"];
@@ -44,7 +45,10 @@ export function UploadZone({ onFiles, onSample, pending }: UploadZoneProps) {
       >
         <p className="font-medium">Drop spreadsheets here, or click to choose</p>
         <p className="text-xs text-slate-500">
-          {ACCEPTED_EXTENSIONS.join(" · ")} — several files at once is fine. Nothing is uploaded to a server.
+          {ACCEPTED_EXTENSIONS.join(" · ")} — several files at once is fine.{" "}
+          {AI_ASSIST_ENABLED
+            ? "Nothing is uploaded unless you choose Ask AI, which first shows the few values it would send."
+            : "Nothing is uploaded to a server."}
         </p>
         <input
           ref={inputRef}

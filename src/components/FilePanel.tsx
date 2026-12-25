@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { AI_ASSIST_ENABLED } from "@/lib/ai/suggest-mapping";
 import { countUnread } from "@/lib/extract/map-columns";
 import { LOW_CONFIDENCE } from "@/lib/extract/quality";
 import type { FileResult } from "@/lib/extract/process-file";
 import type { ColumnRole, TableResult } from "@/lib/extract/types";
+import { AiSuggest } from "./AiSuggest";
 import { MappingEditor } from "./MappingEditor";
 
 interface FilePanelProps {
@@ -22,6 +24,11 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
   // What the user chose per table (shown or hidden). Without a choice, a table opens only when nothing was read.
   const [openChoice, setOpenChoice] = useState<Record<string, boolean>>({});
   const choose = (key: string, open: boolean) => setOpenChoice((current) => ({ ...current, [key]: open }));
+  const remap = (tableKey: string, column: number, role: ColumnRole) => {
+    // Keep the editor open while the user is fixing the table, even once assets appear.
+    choose(tableKey, true);
+    onRemap(file.fileName, tableKey, column, role);
+  };
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -109,14 +116,10 @@ export function FilePanel({ file, onRemap, onRemove }: FilePanelProps) {
                 )}
                 {isOpen && (
                   <div className="border-t border-slate-200 px-3 py-3">
-                    <MappingEditor
-                      mapping={table.mapping}
-                      onChange={(column, role) => {
-                        // Keep the editor open while the user is fixing the table, even once assets appear.
-                        choose(table.key, true);
-                        onRemap(file.fileName, table.key, column, role);
-                      }}
-                    />
+                    {AI_ASSIST_ENABLED && (
+                      <AiSuggest mapping={table.mapping} onAccept={(column, role) => remap(table.key, column, role)} />
+                    )}
+                    <MappingEditor mapping={table.mapping} onChange={(column, role) => remap(table.key, column, role)} />
                     {table.skippedRows.length > 0 && (
                       <details className="mt-3 text-xs text-slate-600">
                         <summary className="cursor-pointer">Skipped rows</summary>
