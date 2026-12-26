@@ -1,4 +1,4 @@
-import type { Asset, ExtraField } from "./types";
+import { EXTRA_FIELDS, type Asset, type ExtraField } from "./types";
 
 export interface CleanAsset {
   file: string;
@@ -53,6 +53,11 @@ export function toCleanAsset(asset: Asset): CleanAsset {
     status: extra("status"),
     warnings: asset.warnings.map((warning) => warning.message).join(" "),
   };
+}
+
+/** Extra fields that hold a value in at least one asset, in export order: the table shows a column for each. */
+export function extraFieldsInUse(assets: Asset[]): ExtraField[] {
+  return EXTRA_FIELDS.filter((field) => assets.some((asset) => asset.extras[field]));
 }
 
 function csvCell(value: string | number | boolean | null): string {

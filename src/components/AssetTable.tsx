@@ -3,8 +3,9 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { formatCapacity } from "@/lib/extract/normalise";
-import { toCsv, toJson } from "@/lib/extract/export";
-import type { Asset, FieldValue } from "@/lib/extract/types";
+import { extraFieldsInUse, toCsv, toJson } from "@/lib/extract/export";
+import { roleLabel } from "@/lib/extract/field-dictionary";
+import type { Asset, ExtraField, FieldValue } from "@/lib/extract/types";
 import { confidenceTone } from "./ConfidenceBadge";
 
 type Filter = "all" | "computers" | "not-computers" | "review";
@@ -54,6 +55,11 @@ function Value<T>({ field, render }: { field: FieldValue<T> | null; render: (val
   );
 }
 
+/** The warnings column is already called "Notes", so a notes column from the file gets its own name. */
+function extraHeading(field: ExtraField): string {
+  return field === "notes" ? "Notes (from file)" : roleLabel(field);
+}
+
 function download(content: string, fileName: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
@@ -74,6 +80,10 @@ export function AssetTable({ assets }: { assets: Asset[] }) {
     const test = FILTERS.find((candidate) => candidate.id === filter)?.test ?? (() => true);
     return matching.filter(test);
   }, [matching, filter]);
+
+  // From all assets, not only the filtered ones, so columns don't come and go while filtering or searching.
+  const extraFields = useMemo(() => extraFieldsInUse(assets), [assets]);
+  const columnCount = 10 + extraFields.length;
 
   const isVirtual = visible.length > VIRTUALIZE_ABOVE;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -149,7 +159,10 @@ export function AssetTable({ assets }: { assets: Asset[] }) {
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-500">
             <tr>
-              {["Type", "Manufacturer", "Model", "Serial", "CPU", "RAM", "Storage", "Screen", "Source", "Notes"].map(
+              {[
+                "Type", "Manufacturer", "Model", "Serial", "CPU", "RAM", "Storage", "Screen",
+                ...extraFields.map(extraHeading), "Source", "Notes",
+              ].map(
                 (heading) => (
                   <th key={heading} className="px-3 py-2 font-medium whitespace-nowrap">
                     {heading}
@@ -161,7 +174,7 @@ export function AssetTable({ assets }: { assets: Asset[] }) {
           <tbody>
             {padTop > 0 && (
               <tr aria-hidden="true">
-                <td colSpan={10} style={{ height: padTop, padding: 0 }} />
+                <td colSpan={columnCount} style={{ height: padTop, padding: 0 }} />
               </tr>
             )}
             {rowsToRender.map((index) => {
@@ -200,6 +213,11 @@ export function AssetTable({ assets }: { assets: Asset[] }) {
                   <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                     <Value field={asset.screenInches} render={(value) => `${value}″`} />
                   </td>
+                  {extraFields.map((field) => (
+                    <td key={field} className="px-3 py-2">
+                      {asset.extras[field] ?? <span className="text-slate-300">—</span>}
+                    </td>
+                  ))}
                   <td className="px-3 py-2 text-xs whitespace-nowrap text-slate-500">
                     {asset.sheetName} · row {asset.rowNumber}
                   </td>
@@ -220,12 +238,12 @@ export function AssetTable({ assets }: { assets: Asset[] }) {
             })}
             {padBottom > 0 && (
               <tr aria-hidden="true">
-                <td colSpan={10} style={{ height: padBottom, padding: 0 }} />
+                <td colSpan={columnCount} style={{ height: padBottom, padding: 0 }} />
               </tr>
             )}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-slate-500">
+                <td colSpan={columnCount} className="px-3 py-6 text-center text-slate-500">
                   Nothing in this view.
                 </td>
               </tr>

@@ -63,6 +63,8 @@ test("accepting a suggestion changes the column's field", async ({ page }) => {
   const panel = await openMappingWithAi(page);
   const handover = panel.getByRole("combobox", { name: "Field for column Bàn giao" });
   await expect(handover).toHaveValue("ignore");
+  const rows = page.getByRole("region", { name: "Asset rows" });
+  await expect(rows.getByRole("columnheader", { name: "Status" })).toHaveCount(0);
 
   await panel.getByRole("button", { name: "Ask AI" }).click();
   await panel.getByRole("button", { name: "Send to AI" }).click();
@@ -70,6 +72,8 @@ test("accepting a suggestion changes the column's field", async ({ page }) => {
 
   await expect(handover).toHaveValue("status");
   await expect(panel.getByRole("region", { name: "AI suggestions" })).toContainText("no further suggestions");
+  await expect(rows.getByRole("columnheader", { name: "Status" })).toBeVisible();
+  await expect(rows.getByRole("cell", { name: "yes", exact: true }).first()).toBeVisible();
 });
 
 test("rejecting a suggestion leaves the mapping as it was", async ({ page }) => {

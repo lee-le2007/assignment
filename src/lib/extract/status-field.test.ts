@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toCsv, toJson } from "./export";
+import { extraFieldsInUse, toCsv, toJson } from "./export";
 import { extractWorkbook } from "./extract";
 import { annotateQuality } from "./quality";
 import { sheetOf } from "./test-helpers";
@@ -63,6 +63,21 @@ describe("status column", () => {
     expect(table.location.headerRow).toBeNull();
     expect(table.mapping[0].role).toBe("serial");
     expect(table.mapping[1]).toMatchObject({ role: "ignore", reason: "no field matched" });
+  });
+});
+
+describe("extra columns shown in the table", () => {
+  it("lists only the extra fields that hold a value, in export order", () => {
+    const { assets } = extractRows([
+      ["Model", "Serial", "Status", "Department", "Location"],
+      ["Latitude 5420", "ABC12345", "Disposed", "", ""],
+      ["Latitude 7400", "DEF67890", "", "Finance", ""],
+    ]);
+    expect(extraFieldsInUse(assets)).toEqual(["department", "status"]);
+  });
+
+  it("lists none when the file has only core fields", () => {
+    expect(extraFieldsInUse(extractRows(WITHOUT_STATUS).assets)).toEqual([]);
   });
 });
 
